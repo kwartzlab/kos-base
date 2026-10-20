@@ -15,8 +15,10 @@ sleep 1
 
 # Perform application first run initialization tasks
 
-# Generate encryption keys
-php artisan key:generate
+# Generate encryption keys, only once. A new key invalidates sessions and anything already encrypted.
+if [ -z "${APP_KEY}" ]; then
+    php artisan key:generate
+fi
 
 # Configure and initialize with data the database
 php artisan migrate
