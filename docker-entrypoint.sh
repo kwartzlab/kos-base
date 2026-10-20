@@ -21,8 +21,10 @@ sleep 1
 # artisan command then fails. Laravel rebuilds them on the next command.
 rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
 
-# Generate encryption keys
-php artisan key:generate
+# Generate encryption keys, only once. A new key invalidates sessions and anything already encrypted.
+if [ -z "${APP_KEY}" ]; then
+    php artisan key:generate
+fi
 
 # Configure and initialize with data the database
 php artisan migrate
