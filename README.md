@@ -272,7 +272,3 @@ Yes I know this is janky, but it works for now.
 cd /var/www/kos-base/
 sudo -u www-data ./deploy.sh
 ```
-
-## License
-
-kOS is licensed under the GNU Affero General Public License v3.0. See [LICENSE](LICENSE). Contributors keep the copyright in their own contributions and license them under the same terms. See [GOVERNANCE.md](GOVERNANCE.md) and [CONTRIBUTING.md](CONTRIBUTING.md).

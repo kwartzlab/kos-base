@@ -2,7 +2,7 @@
 
 This is the short agreement every kOS developer works under: what we protect, who decides, and how a change reaches production.
 
-kOS, kwartzlab OS, is a nexus for kwartzlab's data and member automation: member register and records, key-fob access, tool authorizations, and entry logs for hundreds of members. A bug can lock people out, leave a door open or expose someone's private details, so we keep the rules few and the safeguards real.
+kOS, kwartzlab OS, is a nexus for kwartzlab's data and member automation: member register and records, key-fob access, tool authorizations, and entry logs for hundreds of members. A bug can lock people out, leave a door open or expose someone's private details, so we focus on simplicity, clarity, and security and proceed with caution instead of haste.
 
 ## Principles
 
@@ -11,7 +11,9 @@ kOS, kwartzlab OS, is a nexus for kwartzlab's data and member automation: member
 3. **No single points of failure.** At least two maintainers can review and deploy, and what they know lives in the repository, not in anyone's head.
 4. **Small, reversible steps.** Merging to main deploys to production, and door controllers pick up changes within minutes, so keep each change small and be ready to revert it.
 5. **Production changes only through deploys.** Nobody edits code directly on a production server, even with shell or sudo access: the next merge overwrites it and can break the system. Shell access is for diagnosis, and its history is kept as part of the audit trail.
-6. **Be kind, assume good intent.** kOS is a community project and a labour of love. Everyone is working to improve kwartzlab as a whole.
+6. **Be kind and patient.** kOS is a community project and a labour of love. Everyone is working to improve kwartzlab as a whole, but sometimes in different time scales.
+
+TODO: An escalation path for small or emergency changes.
 
 ## Roles
 
@@ -23,7 +25,7 @@ kOS, kwartzlab OS, is a nexus for kwartzlab's data and member automation: member
 
 A contributor becomes a maintainer when an existing maintainer nominates them on the strength of their reviews and the board is informed. The board can veto the appointment, and may name an interim maintainer if one is absent for an extended period. Nobody adds themselves to CODEOWNERS; existing maintainers add new ones after informing the board.
 
-Notices to the board go to board@kwartzlab.ca. Sign-offs and vetoes remain the board's decision.
+Notices to the board go to git-issues@kwartzlab.ca. Sign-offs and vetoes remain the board's decision.
 
 ## How a change ships
 
@@ -41,7 +43,7 @@ Changes here need two reviewers (one who is a maintainer) and a heads-up -- but 
 
 - How authentication and sessions behave, including any move to single sign-on
 - Changes to access control: permission groups, key fobs, the Gatekeeper API and Gatekeeper firmware
-- Private member data (what only the treasury and the board can see, such as email, phone, address and board notes), and any new place it is displayed. Members may see each other's preferred name, pronouns, photo, teams and training status, but never combined with entry times or Gatekeeper access data in a general report
+- Private member data (what only the treasury and the board can see, such as email, phone, address and board notes), and any new place it is displayed. Members may see each other's preferred name, pronouns, photo, teams and training status, any other data made visible requires approval from the board.
 - Privileged reports that query member activity. Every run must be recorded in the audit log, where the board can see it
 - Anything that changes what the audit logs record or who can alter them, from server logs and bash history to records in SQL.
 - The deploy pipeline, CI configuration and backups
@@ -50,7 +52,7 @@ Changes here need two reviewers (one who is a maintainer) and a heads-up -- but 
 
 AI tools are allowed, and the person using them stays fully accountable.
 
-- **Label it.** Add an `Assisted-by: <tool or model>` trailer to commits and tick the AI box in the PR template. Reviewers may opt out of reviewing AI-assisted PRs.
+- **Label it.** Tick the AI box in the PR template and name the tool or model there. The PR description becomes the merged commit's message, so the label stays in git. Reviewers may opt out of reviewing AI-assisted PRs.
 - **A human owns it.** The author has read, run and understood every single line and can explain it in review if questioned.
 - **Two humans still.** The person who prompted is the author and reviews first. A second person reviews before merge. AI never approves or merges its own work, and AI should not be exclusively used to review other AI work.
 - **Keep private data out.** Never allow or provide a pathway for an AI tool to access production data, secrets or real member information of any kind.
@@ -91,12 +93,14 @@ Sensitive-area rules apply on top of these sizes: even a small change to a sensi
 
 ## Licensing and ownership
 
-kOS is proposed to be released under the GNU Affero General Public License v3.0 (AGPL-3.0), so that anyone, including other makerspaces, can use and improve it, and improvements to a hosted version stay open to the community. This section takes effect once the original author Ben Brown, any major contributors and the Society agree to it. TODO: Is this done yet? :)
+kOS is proposed to be released under the GNU Affero General Public License v3.0 (AGPL-3.0), so that anyone, including other makerspaces, can use and improve it, and improvements to a hosted version stay open to the community. This section takes effect once all existing contributors and the Society agree to it. TODO: Is this done yet? :)
 
-- **Ownership.** Ben Brown and the Society jointly own the original code. Each contributor keeps the copyright in their own contributions and licenses them under the AGPL-3.0.
+The process for existing contributors to license their past work under the AGPL-3.0 is in [LICENSE-GRANT.md](LICENSE-GRANT.md).
+
+- **Ownership.** Ben Brown wrote the original kOS under the MIT license, and other additions since are assumed to be the same. Our goal is to make the license explicit and obvious. Once complete, each contributor keeps the copyright in their own contributions and licenses them under the AGPL-3.0.
 - **Attribution.** Copyright notices stay in the code. The git history is the record of who contributed, and a CONTRIBUTORS file in the repository credits everyone by name.
-- **Sign-off.** Each commit carries a Developer Certificate of Origin sign-off (`Signed-off-by:`), meaning the author wrote it or has the right to contribute it under this license.
-- **No relicensing.** The project stays under a license that keeps it open, and changing that requires agreement of Ben Brown, the Society and the maintainers.
+- **Affirmation.** Each pull request includes the author's affirmation, in the PR template, that they wrote the change or have the right to contribute it under this license. The PR description becomes the merged commit's message, so git keeps the record.
+- **No relicensing.** Once transition to the AGPL3 is complete, the project stays under a license that keeps it open, and changing that requires agreement of all contributors.
 
 ## Agreement and changing this document
 

@@ -4,13 +4,18 @@
 # These owners will be the default owners for everything in
 # the repo. Unless a later match takes precedence,
 # @global-owner1 and @global-owner2 will be requested for
-# review when someone opens a pull request.
+# review when someone opens a pull request. Ideally this group
+# will be as large as possible over time to speed up reviews. If you are
+# comfortable helping, please volunteer.
 *       @readysteadywhoa @azend @turnercam
 
-# Sensitive areas (see GOVERNANCE.md): two reviewers, one a maintainer,
+# Sensitive areas (see GOVERNANCE.md) require two reviewers, one a maintainer,
 # and a heads-up to the board before merge. GitHub requests review
 # from the owners listed here; requiring two approvals is a branch
 # protection setting, not something this file can enforce.
+# The expectation is that these lists will become smaller teams of specialists
+# on each area who have a deeper understanding of the impact of change.
+#
 /app/Http/Middleware/   @readysteadywhoa @azend @turnercam
 /config/auth.php        @readysteadywhoa @azend @turnercam
 /database/migrations/   @readysteadywhoa @azend @turnercam
