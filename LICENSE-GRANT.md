@@ -2,7 +2,7 @@
 
 ## Background
 
-At the project's GitHub inception (2018-07-31), Ben Brown -- as the sole original author -- defaulted to the MIT license in the `composer.json` file. Since then, it has been assumed that all code contributed was under MIT. Because this was never made explicit, the expanded team behind kOS now wants to make the licensing clear. The plan is move to the GNU Affero General Public License v3.0 (AGPL-3.0). The reasons are in [GOVERNANCE.md](GOVERNANCE.md#licensing-and-ownership).
+At the project's GitHub inception (2018-07-31), Ben Brown -- as the sole original author -- defaulted to the MIT license in the `composer.json` file. Since then, it has been assumed that all code contributed was under MIT. Because this was never made explicit, the expanded team behind kOS now wants to make the licensing clear. The plan is to move to the GNU Affero General Public License v3.0 (AGPL-3.0). The reasons are in [GOVERNANCE.md](GOVERNANCE.md#licensing-and-ownership).
 
 Each contributor owns the copyright in their own contributions, so each one is asked to license their past work under the AGPL-3.0 by adding a short statement to this file.
 

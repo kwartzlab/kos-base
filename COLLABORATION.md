@@ -15,7 +15,7 @@ kOS exists so that our makerspace can spend its energy making things, not chasin
 - **Put the space first.** The whole organization comes before any one feature or favorite way of doing things.
 - **Protect our members.** Their private information and their trust are not ours to spend. Code defensively, and honor privacy choices even when you would not make the same ones.
 - **Make room.** Welcome newcomers, share what you know, and write down what you learn so it does not live only in one head.
-- **Disagree openly, but collaboratively** Work collaboratively and in the spirit of wanting the best for our makerspace. We all have different backgrounds, passions, and experiences. If a disagreement can't be resolved within the team, please refer to the Code of Conduct for escalation options.
+- **Disagree openly, but collaboratively.** Work collaboratively and in the spirit of wanting the best for our makerspace. We all have different backgrounds, passions, and experiences. If a disagreement can't be resolved within the team, please refer to the Code of Conduct for escalation options.
 
 ## When something goes wrong
 

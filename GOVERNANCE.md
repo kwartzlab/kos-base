@@ -33,7 +33,7 @@ Notices to the board go to git-issues@kwartzlab.ca. Sign-offs and vetoes remain 
 2. **One purpose per PR, kept small.** If more than 500 changed lines, expect to be asked to split it. This line count excludes lockfiles, generated files and the automated test suite, so thorough tests are never a reason to trim a PR.
 3. **Test it locally first.** The Docker dev environment is the standard. Hardware-dependent code is exempt from automated tests but not from a description of how it was checked.
 4. **Tests and a testing note.** Add or update tests, and say in the PR description how you tested and why that is enough.
-5. **CI preflight must pass.** No merging on red.
+5. **All CI tests and checks must pass.** No merging on red.
 6. **Review by someone other than the author.** Changes to [sensitive areas](#sensitive-areas) need two reviewers, one a maintainer.
 7. **Merge means deploy.** Main deploys to production automatically after CI, so merge only what you are ready to have live, and revert first and diagnose second if something looks wrong.
 
@@ -104,7 +104,7 @@ The process for existing contributors to license their past work under the AGPL-
 
 ## Agreement and changing this document
 
-By contributing to kOS you agree to follow this document and its spirit of collaboration (COLLABORATION.md). kwartzlab's own code of conduct continues to apply to members. If you can no longer do so, tell the maintainers or the board: either the rules change on good feedback, or you shouldn't submit further contributions.
+By contributing to kOS you agree to follow this document, its spirit of collaboration (COLLABORATION.md), and kwartzlab's own code of conduct (which is applicable to all members and guests in our spaces, including this virtual space). If you can no longer agree, please tell the maintainers or the board: either the rules change on good feedback, or you shouldn't submit further contributions.
 
 Once ratified, this document lives in the repository as a Markdown file, `GOVERNANCE.md`, so changes to it go through the same PR review as code. Changes require approval from a board representative and two maintainers. We review it when a new board is elected, and whenever a maintainer or the board raises a concern.
 
