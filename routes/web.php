@@ -148,7 +148,7 @@ Route::middleware(['auth'])->group(function () {
 // Slack route
 Route::get('/slack/invite', SlackInviteController::class)->name('slack.invite');
 
-// Server environment details, superusers only
+// Server environment details: developer tools permission ([dev] tools) or superusers
 Route::get('/devinfo', DevInfoController::class)->middleware('auth');
 
 // Deploy (from Github Actions) route

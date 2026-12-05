@@ -95,6 +95,12 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Returns true if user holds any of the manage- roles
+        // Developer tools (the DEVELOPMENT menu, /devinfo): a role permission, so developers can be
+        // given them without being made superusers.
+        Gate::define('dev-tools', function ($user) {
+            return $user->is_allowed('dev', 'tools');
+        });
+
         Gate::define('does-admin', function ($user) {
             if (Auth::user()->is_allowed('roles', 'manage')) {
                 return true;
