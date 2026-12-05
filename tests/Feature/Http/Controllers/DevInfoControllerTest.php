@@ -13,10 +13,12 @@ use Tests\TestCase;
 
 /**
  * The environment info panel: server details (PHP, Laravel, database, git commit, package
- * versions) shown on the login page outside production, and at /devinfo for superusers only.
+ * versions) shown on the login page outside production, and at /devinfo for members with the
+ * developer tools permission ([dev] tools) and superusers, with a DEVELOPMENT menu entry for it.
  *
  * Why: testers need to see which server they are on, but production must not show its versions
- * to the public, and the details must never break the login page.
+ * to the public, and the details must never break the login page. Developers get the page through
+ * a role permission, so nobody has to be made a superuser just to read it during an outage.
  */
 final class DevInfoControllerTest extends TestCase
 {
@@ -95,7 +97,22 @@ final class DevInfoControllerTest extends TestCase
     }
 
     /**
-     * Superuser only: no ordinary member, and no role permission, opens /devinfo.
+     * A member whose role has the developer tools permission can open /devinfo without being a
+     * superuser.
+     *
+     * Why: developers need the server details (in production too) during an outage, and giving them
+     * superuser for that would hand them every other power as well.
+     */
+    public function test_a_member_with_the_dev_tools_permission_can_open_devinfo(): void
+    {
+        $this->actingAs($this->developer())->get('/devinfo')
+            ->assertOk()
+            ->assertSee('laravel/framework');
+    }
+
+    /**
+     * Only the developer tools permission opens /devinfo: no ordinary member, and no other role
+     * permission.
      *
      * Expects: 403 for a plain member and for a member whose role has every admin permission.
      */
@@ -114,6 +131,34 @@ final class DevInfoControllerTest extends TestCase
     }
 
     /**
+     * A member with the developer tools permission sees the DEVELOPMENT menu section and its
+     * Environment info entry.
+     *
+     * Why: the page is only useful if developers can find it.
+     */
+    public function test_the_development_menu_shows_with_the_dev_tools_permission(): void
+    {
+        $this->actingAs($this->developer())->get('/')
+            ->assertSee('DEVELOPMENT')
+            ->assertSee('Environment info');
+    }
+
+    /**
+     * A plain member does not see the DEVELOPMENT menu section at all.
+     *
+     * Why: a menu entry that leads to a 403 confuses members, and the section must stay invisible to
+     * everyone without the permission. (A separate test from the one above because the theme builds
+     * its menu once per application.)
+     */
+    public function test_the_development_menu_is_hidden_without_the_dev_tools_permission(): void
+    {
+        $this->actingAs($this->member())->get('/')
+            ->assertOk()
+            ->assertDontSee('DEVELOPMENT')
+            ->assertDontSee('Environment info');
+    }
+
+    /**
      * Expects: a visitor who is not logged in is sent to the login page.
      */
     public function test_a_guest_is_sent_to_login(): void
@@ -125,6 +170,17 @@ final class DevInfoControllerTest extends TestCase
     {
         $user = User::factory()->active()->create();
         UserStatus::query()->create(['user_id' => $user->id, 'status' => UserStatus::STATUS_ACTIVE, 'updated_by' => 0]);
+
+        return $user;
+    }
+
+    // A member whose role holds only the developer tools permission.
+    private function developer(): User
+    {
+        $user = $this->member();
+        $role = Role::query()->create(['name' => 'Developers', 'description' => '']);
+        RolePermission::query()->create(['role_id' => $role->id, 'object' => 'dev', 'operation' => 'tools']);
+        UserRole::query()->create(['user_id' => $user->id, 'role_id' => $role->id]);
 
         return $user;
     }

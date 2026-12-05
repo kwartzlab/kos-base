@@ -2,8 +2,8 @@
 
 {{--
     Outside production, show the server's environment details in a collapsible panel, so testers can
-    see which Laravel, PHP and commit they are on. Production never renders it. Superusers can see the
-    same details in any environment at /devinfo.
+    see which Laravel, PHP and commit they are on. Production never renders it. Members with the
+    developer tools permission can see the same details in any environment at /devinfo.
 
     It is pushed to the theme's script stack because adminlte's login view already fills the page
     sections; the panel is fixed to the corner of the page, so its place in the HTML doesn't matter.
