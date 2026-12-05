@@ -15,8 +15,6 @@ return [
     'org_logo' => '/storage/images/kwartzlab.png',
     'org_logo_email' => '/storage/images/kwartzlab-logo-email.png',
 
-    'entrance_gatekeepers' => [11],             // which gatekeepers are building entrances (used for metrics)
-
     'membership_coordinator' => [
         'name' => 'Carlo Isola',
     ],
