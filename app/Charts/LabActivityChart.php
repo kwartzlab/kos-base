@@ -24,7 +24,8 @@ class LabActivityChart extends Chart
         $attendance = DB::table('authentications')
             ->where('created_at', '>=', Carbon::now()->subMonth())
             ->where('user_id', '>', 0)
-            ->wherein('gatekeeper_id', config('kwartzlabos.entrance_gatekeepers'))
+            // Any door is an entrance; doors are found by type, never by id.
+            ->whereIn('gatekeeper_id', DB::table('gatekeepers')->select('id')->where('type', 'doorway'))
             ->get()
             ->groupby((function ($val) {
                 return Carbon::parse($val->created_at)->format('Y-m-d');
