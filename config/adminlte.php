@@ -254,6 +254,14 @@ return [
             'can' => 'manage-reports',
 
         ],
+        // Developer tools.
+        ['header' => 'DEVELOPMENT', 'can' => 'dev-tools'],
+        [
+            'text' => 'Environment info',
+            'url' => '/devinfo',
+            'icon' => 'fas fa-info-circle fa-fw',
+            'can' => 'dev-tools',
+        ],
 
     ],
 
