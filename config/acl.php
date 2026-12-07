@@ -22,7 +22,7 @@ return [
         'reports' => ['manage', 'all', 'keys', 'users', 'gatekeepers', 'teams'],
         'roles' => ['manage'],
         'forms' => ['manage'],
-        // Developer tools: the DEVELOPMENT menu and /devinfo.
+        // Developer tools: /devinfo, and outside production the synthetic data tools.
         'dev' => ['tools'],
     ],
 

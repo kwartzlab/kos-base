@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\DevSeed\SyntheticDataGuard;
 use App\Models\Model;
 use App\Services\Slack\KosBot;
 use App\Services\Slack\Slack;
@@ -9,10 +10,12 @@ use GuzzleHttp\Client;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use JeroenNoten\LaravelAdminLte\Events\BuildingMenu;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -51,6 +54,22 @@ class AppServiceProvider extends ServiceProvider
         ], '[0-9]+'));
 
         $this->bootAuth();
+        $this->bootDevelopmentMenu();
+    }
+
+    // The synthetic data tools join the DEVELOPMENT menu section (config/adminlte.php) only where
+    // the synthetic data guard's environment checks pass, so production never lists them.
+    public function bootDevelopmentMenu(): void
+    {
+        if (! SyntheticDataGuard::environmentAllows()) {
+            return;
+        }
+        Event::listen(BuildingMenu::class, function (BuildingMenu $event) {
+            $event->menu->add(
+                ['text' => 'Generate data', 'url' => '/dev/generate', 'icon' => 'fas fa-seedling fa-fw', 'can' => 'dev-tools'],
+                ['text' => 'Roll back data', 'url' => '/dev/rollback', 'icon' => 'fas fa-history fa-fw', 'can' => 'dev-tools'],
+            );
+        });
     }
 
     public function register(): void
