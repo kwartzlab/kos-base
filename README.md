@@ -280,3 +280,8 @@ Yes I know this is janky, but it works for now.
 cd /var/www/kos-base/
 sudo -u www-data ./deploy.sh
 ```
+
+After the site is back up, the script runs `php artisan synthetic:check`, which looks for synthetic
+(made-up) development data in the database and prints counts only. If it finds any, it prints a
+warning; the deploy still finishes. Developers without console access can see the last result,
+and check again, on the Environment info page (`/devinfo`).

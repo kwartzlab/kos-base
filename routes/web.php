@@ -14,6 +14,7 @@ use App\Http\Controllers\MembersController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SlackInviteController;
+use App\Http\Controllers\SyntheticDataCheckController;
 use App\Http\Controllers\TeamsController;
 use App\Http\Controllers\TrainingController;
 use App\Http\Controllers\UsersController;
@@ -151,6 +152,10 @@ Route::get('/slack/invite', SlackInviteController::class)->name('slack.invite');
 
 // Server environment details: developer tools permission ([dev] tools) or superusers
 Route::get('/devinfo', DevInfoController::class)->middleware('auth');
+
+// Look for synthetic development data in this database now (the Check now button on /devinfo; in
+// every environment, production included: read-only, counts only)
+Route::post('/devinfo/synthetic-check', SyntheticDataCheckController::class)->middleware('auth')->name('devinfo.synthetic-check');
 
 // The synthetic data tools (development only): registered only where the synthetic data guard's
 // environment checks pass, so production has no such routes at all.
