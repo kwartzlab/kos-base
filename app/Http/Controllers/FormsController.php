@@ -2,10 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\MemberApp;
 use App\Mail\MemberAppInterviewConfirmation;
+use App\Models\Form;
+use App\Models\FormSubmission;
+use App\Models\FormSubmissionOutbox;
+use App\Models\User;
+use App\Models\UserStatus;
 use App\Services\Slack\KosBot;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -14,12 +22,12 @@ class FormsController extends Controller
     /**
      * Display a listing of the resource.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function index()
     {
         if (\Gate::allows('manage-forms')) {
-            $forms = \App\Models\Form::orderby('name')->get();
+            $forms = Form::orderby('name')->get();
 
             return view('forms.index', compact('forms'));
         } else {
@@ -32,7 +40,7 @@ class FormsController extends Controller
     /**
      * Show the form for creating a new resource.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function create()
     {
@@ -55,10 +63,8 @@ class FormsController extends Controller
 
     /**
      * Store a newly created resource in storage.
-     *
-     * @return \Illuminate\Http\Response
      */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         if (\Gate::allows('manage-forms')) {
             // build our field array and convert to json
@@ -165,7 +171,7 @@ class FormsController extends Controller
                 }
             }
 
-            $form = \App\Models\Form::create([
+            $form = Form::create([
                 'name' => $request->input('name'),
                 'description' => $request->input('description'),
                 'status' => $request->input('status'),
@@ -186,12 +192,11 @@ class FormsController extends Controller
     /**
      * Display the specified resource.
      *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function show($id)
     {
-        $form = \App\Models\Form::find($id);
+        $form = Form::find($id);
         \Session::flash('skip_individual_errors', 1);
 
         if ($form != null) {
@@ -245,9 +250,9 @@ class FormsController extends Controller
 
     // statuses whose record a returning applicant may re-use
     private const RETURNING_APPLICANT_STATUSES = [
-        \App\Models\UserStatus::STATUS_INACTIVE,
-        \App\Models\UserStatus::STATUS_INACTIVE_ABANDONED,
-        \App\Models\UserStatus::STATUS_APPLICANT_ABANDONED,
+        UserStatus::STATUS_INACTIVE,
+        UserStatus::STATUS_INACTIVE_ABANDONED,
+        UserStatus::STATUS_APPLICANT_ABANDONED,
     ];
 
     // Returns the existing user a new application may re-use, or null.
@@ -255,7 +260,7 @@ class FormsController extends Controller
     // re-open that record; the returning-applicant flow is flagged for redesign after the Laravel 13 upgrade.
     private function returning_applicant($user_id, $email)
     {
-        $user = \App\Models\User::find($user_id);
+        $user = User::find($user_id);
 
         if ($user == null) {
             return null;
@@ -277,7 +282,7 @@ class FormsController extends Controller
         // clean up last photo upload filename (dont need it at this point)
         session(['last_image_upload' => null]);
 
-        $form = \App\Models\Form::find($request->input('form_id'));
+        $form = Form::find($request->input('form_id'));
 
         if ($form != null) {
             $form_fields = json_decode($form->fields);
@@ -401,7 +406,7 @@ class FormsController extends Controller
                     switch ($form_action->action) {
                         // remove a user flag from form submitter
                         case 'userflag_remove':
-                            $user = \App\Models\User::where('id', \Auth::user()->id)->first();
+                            $user = User::where('id', \Auth::user()->id)->first();
                             if ($user->flags->contains('flag', $form_action->value)) {
                                 $user->flags()->where('flag', $form_action->value)->delete();
                                 $append_message .= ' '.$form_action->text;
@@ -441,7 +446,7 @@ class FormsController extends Controller
                     if ($user_id > 0) {
 
                         // load up the previous user and update fields
-                        $user = \App\Models\User::find($user_id);
+                        $user = User::find($user_id);
 
                         $user->first_name = $request->input('first_name');
                         $user->last_name = $request->input('last_name');
@@ -463,7 +468,7 @@ class FormsController extends Controller
                     } else {
 
                         // create the applicant user
-                        $user = \App\Models\User::create([
+                        $user = User::create([
                             'first_name' => $request->input('first_name'),
                             'last_name' => $request->input('last_name'),
                             'first_preferred' => $first_preferred,
@@ -485,7 +490,7 @@ class FormsController extends Controller
                     }
 
                     // create user's initial status record
-                    $user_status = \App\Models\UserStatus::create([
+                    $user_status = UserStatus::create([
                         'status' => 'applicant',
                         'user_id' => $user->id,
                         'updated_by' => 0,
@@ -502,10 +507,10 @@ class FormsController extends Controller
                     ];
 
                     // send email to members (limited contact info)
-                    \Mail::send(new \App\Mail\MemberApp($email_data, 'members'));
+                    \Mail::send(new MemberApp($email_data, 'members'));
 
                     // send email to admins (full contact info)
-                    \Mail::send(new \App\Mail\MemberApp($email_data, 'admin'));
+                    \Mail::send(new MemberApp($email_data, 'admin'));
 
                     \Mail::send(new MemberAppInterviewConfirmation($email_data));
 
@@ -523,7 +528,7 @@ class FormsController extends Controller
             }
 
             // save the form submission
-            $form_submission = \App\Models\FormSubmission::create([
+            $form_submission = FormSubmission::create([
                 'form_id' => $form->id,
                 'form_name' => $form_name,
                 'special_form' => $form->special_form,
@@ -534,7 +539,7 @@ class FormsController extends Controller
                 'data' => json_encode($responses),
             ]);
 
-            \App\Models\FormSubmissionOutbox::insertOrIgnore([
+            FormSubmissionOutbox::insertOrIgnore([
                 'form_submission_id' => $form_submission->id,
             ]);
 
@@ -550,7 +555,7 @@ class FormsController extends Controller
     // displays a form submission
     public function submission($id)
     {
-        $submission = \App\Models\FormSubmission::find($id);
+        $submission = FormSubmission::find($id);
         if ($submission != null) {
             if ($submission->canview()) {
                 $skip_fields = [];
@@ -569,8 +574,7 @@ class FormsController extends Controller
     /**
      * Show the form for editing the specified resource.
      *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function edit($id)
     {
@@ -580,8 +584,7 @@ class FormsController extends Controller
     /**
      * Update the specified resource in storage.
      *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function update(Request $request, $id)
     {
@@ -591,8 +594,7 @@ class FormsController extends Controller
     /**
      * Remove the specified resource from storage.
      *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function destroy($id)
     {

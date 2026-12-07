@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Key;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class KioskController extends Controller
 {
-    public function index()
+    public function index(): View
     {
         if (\Auth::check()) {
             $page = [
@@ -33,7 +37,7 @@ class KioskController extends Controller
     public function authenticate(Request $request)
     {
         $rfid = md5($request->input('rfid'));
-        $key = \App\Models\Key::where('rfid', $rfid)->first();
+        $key = Key::where('rfid', $rfid)->first();
 
         if ($key != null) {
             // check user
@@ -68,7 +72,7 @@ class KioskController extends Controller
         return view('kiosk.page', compact('page'));
     }
 
-    public function logout()
+    public function logout(): RedirectResponse
     {
         if (\Auth::check()) {
             \Auth::logout();
@@ -110,7 +114,7 @@ class KioskController extends Controller
             }
 
             // check if the key is already in the database
-            $key = \App\Models\Key::where('rfid', md5($request->input('rfid')))->first();
+            $key = Key::where('rfid', md5($request->input('rfid')))->first();
             if ($key != null) {
                 // if we haven't confirmed to reassign key yet, ask
                 if (! $request->has('reassign')) {
@@ -148,7 +152,7 @@ class KioskController extends Controller
             // if we don't have a user id yet, show user selection
             if (! $request->has('user_id')) {
                 // select user to assign key to
-                $users = \App\Models\User::orderby('first_preferred')->where('status', 'active')->get();
+                $users = User::orderby('first_preferred')->where('status', 'active')->get();
                 $page = [
                     'title' => 'Assign Key',
                     'refresh' => 60,
@@ -164,7 +168,7 @@ class KioskController extends Controller
                 return view('kiosk.select_user', compact('page', 'users'));
             } else {
                 // confirm user to assign key to
-                $keyuser = \App\Models\User::find($request->input('user_id'));
+                $keyuser = User::find($request->input('user_id'));
                 if ($keyuser != null) {
                     $page = [
                         'title' => 'Confirm Assignment',
@@ -191,13 +195,13 @@ class KioskController extends Controller
     }
 
     // confirms assignment, saves key to database
-    public function store_key(Request $request)
+    public function store_key(Request $request): View
     {
 
         // only proceed if user had confirmed, otherwise bail
         if ($request->has('yes')) {
             $rfid = md5($request->input('rfid'));
-            $key = \App\Models\Key::where('rfid', $rfid)->first();
+            $key = Key::where('rfid', $rfid)->first();
 
             // if key already exists in db, delete it
             if ($key != null) {
@@ -206,7 +210,7 @@ class KioskController extends Controller
             // just to be on the safe side ;)
             unset($key);
 
-            $key = \App\Models\Key::create([
+            $key = Key::create([
                 'user_id' => $request->input('user_id'),
                 'rfid' => $rfid,
                 'description' => 'Added via kiosk by '.\Auth::user()->get_name(),

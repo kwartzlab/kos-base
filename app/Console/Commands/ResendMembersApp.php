@@ -2,35 +2,25 @@
 
 namespace App\Console\Commands;
 
+use App\Mail\MemberApp;
+use App\Models\User;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Signature('email:memberapp {--email= : Member email address (will re-send latest application) } {--recipient= : Recipient address to send emails (overrides pre-configured options)}')]
+#[Description('Resends a membership application')]
 class ResendMembersApp extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'email:memberapp {--email= : Member email address (will re-send latest application) } {--recipient= : Recipient address to send emails (overrides pre-configured options)}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Resends a membership application';
-
-    /**
      * Execute the console command.
-     *
-     * @return int
      */
-    public function handle()
+    public function handle(): int
     {
         if ($this->option('email')) {
 
             // retrieve user account
-            $user = \App\Models\User::where('email', $this->option('email'))->first();
+            $user = User::where('email', $this->option('email'))->first();
 
             if ($user == null) {
                 $this->error('No member found with that email address.');
@@ -57,10 +47,10 @@ class ResendMembersApp extends Command
             ];
 
             // send email to members (limited contact info)
-            \Mail::send(new \App\Mail\MemberApp($email_data, 'members'));
+            \Mail::send(new MemberApp($email_data, 'members'));
 
             // send email to admins (full contact info)
-            \Mail::send(new \App\Mail\MemberApp($email_data, 'admin'));
+            \Mail::send(new MemberApp($email_data, 'admin'));
 
             $this->info('Membership Application emails for '.$user->get_name().' sent.');
 

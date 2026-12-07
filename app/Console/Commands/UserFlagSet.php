@@ -2,24 +2,16 @@
 
 namespace App\Console\Commands;
 
+use App\Models\User;
+use App\Models\UserFlag;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Signature('userflag:set {--email= : Set flag for specific user by email address (if omitted, flag will apply to all users)} {flag}')]
+#[Description('Sets a user flag for one or all users')]
 class UserFlagSet extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'userflag:set {--email= : Set flag for specific user by email address (if omitted, flag will apply to all users)} {flag}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Sets a user flag for one or all users';
-
     /**
      * Create a new command instance.
      *
@@ -32,17 +24,15 @@ class UserFlagSet extends Command
 
     /**
      * Execute the console command.
-     *
-     * @return mixed
      */
-    public function handle()
+    public function handle(): void
     {
 
         // ensure user flag is defined in kos config
         if (array_key_exists($this->argument('flag'), config('kwartzlabos.user_flags'))) {
             if ($this->option('email')) {                   // specific user
                 // lookup email address
-                $user = \App\Models\User::where('email', $this->option('email'))->first();
+                $user = User::where('email', $this->option('email'))->first();
                 if ($user != null) {
 
                     // skip if flag already exists
@@ -50,7 +40,7 @@ class UserFlagSet extends Command
                         $this->info('Setting flag *'.$this->argument('flag').'* for '.$user->get_name().' - already exists, skipping');
                     } else {
                         $this->info('Setting flag *'.$this->argument('flag').'* for '.$user->get_name());
-                        $flag = new \App\Models\UserFlag(['flag' => $this->argument('flag')]);
+                        $flag = new UserFlag(['flag' => $this->argument('flag')]);
                         $user->flags()->save($flag);
                     }
                 } else {
@@ -62,14 +52,14 @@ class UserFlagSet extends Command
                     $this->info('Setting flag *'.$this->argument('flag').'* for all users...');
 
                     // get all users
-                    $users = \App\Models\User::orderby('first_name')->orderby('last_name')->get();
+                    $users = User::orderby('first_name')->orderby('last_name')->get();
                     foreach ($users as $user) {
                         // skip if flag already exists
                         if ($user->flags->contains('flag', $this->argument('flag'))) {
                             $this->info('Setting flag *'.$this->argument('flag').'* for '.$user->get_name().' - already exists, skipping');
                         } else {
                             $this->info('Setting flag *'.$this->argument('flag').'* for '.$user->get_name());
-                            $flag = new \App\Models\UserFlag(['flag' => $this->argument('flag')]);
+                            $flag = new UserFlag(['flag' => $this->argument('flag')]);
                             $user->flags()->save($flag);
                         }
                     }
