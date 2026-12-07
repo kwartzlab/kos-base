@@ -9,12 +9,12 @@ use App\Models\TeamAssignment;
 use App\Models\User;
 use App\Models\UserRole;
 use App\Models\UserStatus;
+use App\Support\Images;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Intervention\Image\ImageManagerStatic as Image;
 use OwenIt\Auditing\Models\Audit;
 
 /**
@@ -279,10 +279,10 @@ final class DbWriter implements Writer
             if (! is_file($this->photoDir.'/placeholder-128px.jpeg') || filemtime($this->photoDir.'/placeholder.png') < filemtime($this->placeholderPhoto)) {
                 File::ensureDirectoryExists($this->photoDir);
                 copy($this->placeholderPhoto, $this->photoDir.'/placeholder.png');
-                $img = Image::make($this->photoDir.'/placeholder.png');
-                $img->save($this->photoDir.'/placeholder.jpeg');
+                $img = Images::read($this->photoDir.'/placeholder.png');
+                $img->save($this->photoDir.'/placeholder.jpeg', quality: Images::JPEG_QUALITY);
                 foreach ([512, 256, 128] as $size) {
-                    $img->resize($size, $size)->save($this->photoDir."/placeholder-{$size}px.jpeg");
+                    $img->resize($size, $size)->save($this->photoDir."/placeholder-{$size}px.jpeg", quality: Images::JPEG_QUALITY);
                 }
             }
         }

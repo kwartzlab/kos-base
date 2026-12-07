@@ -5,10 +5,10 @@ namespace App\Console\Commands;
 use App\Models\Gatekeeper;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\Images;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Intervention\Image\ImageManagerStatic as Image;
 
 #[Signature('generate:thumbnails {--type= : Image types to process (valid: all, users, teams, gatekeepers)}')]
 #[Description('Regenerates image thumbnails of database-linked photos')]
@@ -92,29 +92,30 @@ class RegenerateThumbnails extends Command
                     if ($image_file != null) {
                         $this->info('Processing '.$image_file);
                         // generate thumbnails
-                        $img = Image::make($image_path.$image_file)->orientate();
+                        // reading turns the photo the right way up
+                        $img = Images::read($image_path.$image_file);
                         // if we started with a PNG file, create a JPEG version
                         if ($image_ext == 'png') {
-                            $img->save($image_path.$rec->photo.'.jpeg');
+                            $img->save($image_path.$rec->photo.'.jpeg', quality: Images::JPEG_QUALITY);
                         }
 
                         // if image is not 1:1 aspect ratio, fill it out before resizing
                         if ($img->width() != $img->height()) {
                             if ($img->width() > $img->height()) {
-                                $img->resizeCanvas(null, $img->width(), 'center', false, 'ffffff');
+                                $img->resizeCanvas($img->width(), $img->width(), 'ffffff');
                             } else {
-                                $img->resizeCanvas($img->height(), null, 'center', false, 'ffffff');
+                                $img->resizeCanvas($img->height(), $img->height(), 'ffffff');
                             }
                         }
 
                         $img->resize(512, 512);
-                        $img->save($image_path.$rec->photo.'-512px.jpeg');
+                        $img->save($image_path.$rec->photo.'-512px.jpeg', quality: Images::JPEG_QUALITY);
 
                         $img->resize(256, 256);
-                        $img->save($image_path.$rec->photo.'-256px.jpeg');
+                        $img->save($image_path.$rec->photo.'-256px.jpeg', quality: Images::JPEG_QUALITY);
 
                         $img->resize(128, 128);
-                        $img->save($image_path.$rec->photo.'-128px.jpeg');
+                        $img->save($image_path.$rec->photo.'-128px.jpeg', quality: Images::JPEG_QUALITY);
                     } else {
                         $this->error('Could not find image - '.$rec->photo);
                         $missing++;
