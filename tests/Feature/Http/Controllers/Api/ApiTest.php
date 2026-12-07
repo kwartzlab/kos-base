@@ -134,13 +134,39 @@ final class ApiTest extends TestCase
     }
 
     /**
+     * API clients get errors as JSON even when they don't ask for it (no "Accept:
+     * application/json" header), as a script using plain curl wouldn't.
+     *
+     * Why: a client that gets an HTML error page can't read the message, and may try to parse
+     * the page as data. Before bootstrap/app.php said so, a missing record and a server error
+     * under /api answered in HTML to such a client.
+     *
+     * Expects: a missing user, an unknown API address and a server error all answer with JSON.
+     * A missing web page still answers with the HTML error page.
+     */
+    public function test_api_errors_are_json_without_asking_for_it(): void
+    {
+        RouteFacade::middleware('api')->get('api/test-server-error', fn () => throw new \RuntimeException('test failure'));
+        $plain = ['Accept' => 'text/html'];
+
+        $missing = $this->withToken(self::TOKEN)->withHeaders($plain)->get('/api/users/999999');
+        $missing->assertNotFound()->assertHeader('Content-Type', 'application/json');
+        $this->withHeaders($plain)->get('/api/no-such-address')->assertNotFound()->assertHeader('Content-Type', 'application/json');
+        $failed = $this->withHeaders($plain)->get('/api/test-server-error');
+        $failed->assertStatus(500)->assertHeader('Content-Type', 'application/json');
+        $this->assertIsArray($failed->json());
+
+        $this->withHeaders($plain)->get('/no-such-page')->assertNotFound()->assertHeader('Content-Type', 'text/html; charset=utf-8');
+    }
+
+    /**
      * The API allows 60 requests a minute from one caller (AppServiceProvider defines the limit;
      * bootstrap/app.php applies it to every API route).
      *
      * Why: the limit was defined in RouteServiceProvider, which was removed; without a
      * definition the API's rate limiting would break.
      *
-     * Expects: 60 requests succeed and the 61st gets 429 Too Many Requests.
+     * Expects: 60 requests succeed and the 61st gets 429 Too Many Requests, as JSON.
      */
     public function test_the_api_allows_sixty_requests_a_minute(): void
     {
@@ -148,7 +174,7 @@ final class ApiTest extends TestCase
             $this->get('/api/public-info')->assertOk();
         }
 
-        $this->get('/api/public-info')->assertStatus(429);
+        $this->withHeaders(['Accept' => 'text/html'])->get('/api/public-info')->assertStatus(429)->assertHeader('Content-Type', 'application/json');
     }
 
     /**
