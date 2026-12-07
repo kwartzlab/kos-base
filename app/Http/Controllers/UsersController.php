@@ -13,6 +13,7 @@ use App\Traits\UserStatusTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -292,11 +293,12 @@ class UsersController extends Controller
             } else {
                 if ($user->status == 'applicant') {
 
-                    // remove related form entries
-                    $result = FormSubmission::where(['user_id' => $user->id, 'special_form' => 'new_user_app'])->delete();
-
-                    // remove user
-                    $user->delete();
+                    // remove the application and the user, one record at a time so each removal
+                    // is written to the audit log; all or nothing
+                    DB::transaction(function () use ($user) {
+                        FormSubmission::where(['user_id' => $user->id, 'special_form' => 'new_user_app'])->get()->each->delete();
+                        $user->delete();
+                    });
 
                     $message = 'User & application form deleted.';
 
@@ -323,7 +325,7 @@ class UsersController extends Controller
 
             // check specified flag and toggle it
             if ($user->flags->contains('flag', $flag)) {
-                $user->flags()->where('flag', $flag)->delete();
+                $user->flags()->where('flag', $flag)->get()->each->delete();
             } else {
                 $flag = new UserFlag(['flag' => $flag]);
                 $user->flags()->save($flag);

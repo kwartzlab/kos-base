@@ -4,10 +4,13 @@ namespace Tests\Feature\Audit;
 
 use App\Models\Authentication;
 use App\Models\Authorization;
+use App\Models\Form;
+use App\Models\FormSubmission;
 use App\Models\Gatekeeper;
 use App\Models\Role;
 use App\Models\TeamAssignment;
 use App\Models\User;
+use App\Models\UserFlag;
 use App\Models\UserRole;
 use App\Models\UserStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -133,6 +136,54 @@ final class AuditLogGapsTest extends TestCase
 
         $this->actingAs($this->superuser())->get('/gatekeepers')->assertOk()
             ->assertSeeInOrder(['Bandsaw', 'Disabled (1)', 'Old Test Rig']);
+    }
+
+    /**
+     * Deleting an applicant also deletes their membership application.
+     *
+     * Expects: both are gone, each with its own "deleted" audit entry.
+     */
+    public function test_deleting_an_applicant_audits_their_application(): void
+    {
+        $applicant = User::factory()->create(['status' => 'applicant']);
+        $application = FormSubmission::query()->forceCreate([
+            'form_id' => 1, 'form_name' => 'Membership Application', 'special_form' => 'new_user_app',
+            'submitted_by' => $applicant->id, 'user_id' => $applicant->id,
+            'submitter_ip' => '192.0.2.1', 'submitter_agent' => 'Mozilla/5.0', 'data' => '{}',
+        ]);
+
+        $this->actingAs($this->superuser())->delete("/users/{$applicant->id}", ['confirm' => 'on'])->assertRedirect('/users');
+
+        $this->assertNull(User::query()->find($applicant->id));
+        $this->assertTrue($this->deletedAudit(User::class, $applicant->id)->exists(), 'applicant');
+        $this->assertTrue($this->deletedAudit(FormSubmission::class, $application->id)->exists(), 'application');
+    }
+
+    /**
+     * A user flag (such as "Keys Disabled") can be removed three ways: the switch on a member's
+     * admin page, a form that clears it when submitted, and the userflag:remove command.
+     *
+     * Expects: each removal has its own "deleted" audit entry.
+     */
+    public function test_removing_a_user_flag_is_audited_every_way(): void
+    {
+        $member = $this->member();
+
+        $flag = UserFlag::query()->create(['user_id' => $member->id, 'flag' => 'keys_disabled']);
+        $this->actingAs($this->superuser())->get("/users/{$member->id}/toggle_flag/keys_disabled")->assertOk();
+        $this->assertTrue($this->deletedAudit(UserFlag::class, $flag->id)->exists(), 'admin switch');
+
+        $flag = UserFlag::query()->create(['user_id' => $member->id, 'flag' => 'keys_disabled']);
+        $form = Form::query()->forceCreate([
+            'name' => 'Safety refresher', 'status' => 'enabled', 'fields' => '{}',
+            'actions' => json_encode([['action' => 'userflag_remove', 'value' => 'keys_disabled', 'text' => 'Your keys work again.']]),
+        ]);
+        $this->actingAs($member)->post("/forms/{$form->id}/save", ['form_id' => $form->id])->assertRedirect();
+        $this->assertTrue($this->deletedAudit(UserFlag::class, $flag->id)->exists(), 'form action');
+
+        $flag = UserFlag::query()->create(['user_id' => $member->id, 'flag' => 'keys_disabled']);
+        $this->artisan('userflag:remove', ['flag' => 'keys_disabled', '--email' => $member->email])->assertSuccessful();
+        $this->assertTrue($this->deletedAudit(UserFlag::class, $flag->id)->exists(), 'userflag:remove');
     }
 
     private function tool(array $attributes = []): Gatekeeper

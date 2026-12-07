@@ -408,7 +408,7 @@ class FormsController extends Controller
                         case 'userflag_remove':
                             $user = User::where('id', \Auth::user()->id)->first();
                             if ($user->flags->contains('flag', $form_action->value)) {
-                                $user->flags()->where('flag', $form_action->value)->delete();
+                                $user->flags()->where('flag', $form_action->value)->get()->each->delete();
                                 $append_message .= ' '.$form_action->text;
                             }
                             break;
