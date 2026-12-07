@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\AuditRedacted;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,6 +29,16 @@ class User extends Authenticatable implements AuditableContract
      */
     protected $auditExclude = [
         'remember_token',
+    ];
+
+    /**
+     * The audit log records that the password changed, never the hash: a log of hashes could be
+     * cracked offline, guess by guess.
+     *
+     * @var array
+     */
+    protected $attributeModifiers = [
+        'password' => AuditRedacted::class,
     ];
 
     protected function casts(): array

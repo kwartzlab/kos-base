@@ -3,6 +3,7 @@
 namespace App\DevSeed;
 
 use App\Models\User;
+use App\Support\AuditRedacted;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -317,6 +318,14 @@ final class Rollback
                     ->reject(fn ($k) => isset($undoIds[(int) $k->id]))
                     ->flatMap(fn ($k) => array_keys(json_decode((string) $k->new_values, true) ?: []))->flip()->all();
                 $old = array_intersect_key(array_diff_key($old, $later), array_flip(Schema::getColumnListing($table)));
+                // The audit log keeps no password hash. The generator only swaps between its two
+                // development hashes, so the old one is the other of the two; any other hash (a real
+                // change) stays as it is, like any other redacted value.
+                if (($old['password'] ?? null) === AuditRedacted::MARKER) {
+                    $now = array_search(DB::table($table)->where('id', $id)->value('password'), DbWriter::PASSWORD_HASHES, true);
+                    $old['password'] = $now === false ? AuditRedacted::MARKER : DbWriter::PASSWORD_HASHES[1 - $now];
+                }
+                $old = array_filter($old, fn ($v) => $v !== AuditRedacted::MARKER);
                 if ($old && DB::table($table)->where('id', $id)->exists()) {
                     DB::table($table)->where('id', $id)->update($old);
                     $done['reverted']++;
@@ -325,6 +334,13 @@ final class Rollback
                 $row = json_decode((string) $a->old_values, true) ?: [];
                 $columns = Schema::getColumnListing($table);
                 $row = array_intersect_key($row + ['id' => $id], array_flip($columns));
+                // The audit log keeps no password hash: a restored member gets the development
+                // password ("secret"), like everyone else in a synthetic database.
+                foreach ($row as $column => $value) {
+                    if ($value === AuditRedacted::MARKER) {
+                        $row[$column] = $column === 'password' ? DbWriter::PASSWORD_HASHES[0] : null;
+                    }
+                }
                 // Real (and older) audit entries leave the timestamps out: take them from the
                 // entry that recorded the row's creation.
                 $made = DB::table('audits')->where('auditable_type', $a->auditable_type)->where('auditable_id', $id)
