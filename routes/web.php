@@ -1,5 +1,6 @@
 <?php
 
+use App\DevSeed\SyntheticDataGuard;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeployController;
 use App\Http\Controllers\DevInfoController;
@@ -150,6 +151,12 @@ Route::get('/slack/invite', SlackInviteController::class)->name('slack.invite');
 
 // Server environment details: developer tools permission ([dev] tools) or superusers
 Route::get('/devinfo', DevInfoController::class)->middleware('auth');
+
+// The synthetic data tools (development only): registered only where the synthetic data guard's
+// environment checks pass, so production has no such routes at all.
+if (SyntheticDataGuard::environmentAllows()) {
+    require __DIR__.'/synthetic.php';
+}
 
 // Deploy (from Github Actions) route
 Route::post('/deploy', [DeployController::class, 'deploy']);

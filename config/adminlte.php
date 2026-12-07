@@ -254,7 +254,8 @@ return [
             'can' => 'manage-reports',
 
         ],
-        // Developer tools.
+        // Developer tools. The synthetic data tools are added below this outside production
+        // only (AppServiceProvider), so production never lists them.
         ['header' => 'DEVELOPMENT', 'can' => 'dev-tools'],
         [
             'text' => 'Environment info',

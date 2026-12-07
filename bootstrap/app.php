@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\ApiTokenAuth;
 use App\Http\Middleware\CheckUserStatus;
+use App\Http\Middleware\EnsureSyntheticDataTools;
 use App\Http\Middleware\HttpsProtocol;
 use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Application;
@@ -41,6 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'api_token' => ApiTokenAuth::class,
+            'synthetic-data' => EnsureSyntheticDataTools::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
