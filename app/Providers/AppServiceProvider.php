@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -42,6 +43,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
+
+        // Record ids in URLs are numbers: /users/abc is "not found", before any controller runs.
+        Route::patterns(array_fill_keys([
+            'auth_id', 'form', 'form_submission', 'form_submission_outbox', 'gatekeeper', 'id', 'key',
+            'member', 'request_id', 'role', 'skill_id', 'team', 'team_id', 'user', 'user_id',
+        ], '[0-9]+'));
 
         $this->bootAuth();
     }
