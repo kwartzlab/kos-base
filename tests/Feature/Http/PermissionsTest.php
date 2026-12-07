@@ -31,12 +31,12 @@ final class PermissionsTest extends TestCase
      * The only addresses meant to answer a visitor who is not logged in: the login and password
      * reset pages, the device and kiosk endpoints (which identify themselves with a device key or
      * a fob), the Slack invite link sent by email, the deploy webhook (which checks its own
-     * secret), and the theme's dark mode switch.
+     * secret), the theme's dark mode switch, and the /up health check (which shows no data).
      */
     private const PUBLIC_ROUTES = [
         'login', 'logout', 'register', 'password/email', 'password/reset', 'password/reset/{token}',
         'keys', 'kiosk', 'kiosk/authenticate', 'kiosk/logout',
-        'slack/invite', 'deploy', 'adminlte/darkmode/toggle',
+        'slack/invite', 'deploy', 'adminlte/darkmode/toggle', 'up',
     ];
 
     protected function setUp(): void
