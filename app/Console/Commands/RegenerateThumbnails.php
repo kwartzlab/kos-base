@@ -2,25 +2,18 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Gatekeeper;
+use App\Models\Team;
+use App\Models\User;
+use App\Support\Images;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Image;
 
+#[Signature('generate:thumbnails {--type= : Image types to process (valid: all, users, teams, gatekeepers)}')]
+#[Description('Regenerates image thumbnails of database-linked photos')]
 class RegenerateThumbnails extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'generate:thumbnails {--type= : Image types to process (valid: all, users, teams, gatekeepers)}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Regenerates image thumbnails of database-linked photos';
-
     /**
      * Create a new command instance.
      *
@@ -33,10 +26,8 @@ class RegenerateThumbnails extends Command
 
     /**
      * Execute the console command.
-     *
-     * @return mixed
      */
-    public function handle()
+    public function handle(): int
     {
         $image_type = $this->option('type');
 
@@ -56,23 +47,24 @@ class RegenerateThumbnails extends Command
             default:
                 $this->error('No valid image type specified. Valid: all, users, teams, gatekeepers');
 
-                return false;
+                return self::FAILURE;
         }
 
         $this->info('Regenerating image thumbnails');
+        $missing = 0;
 
         foreach ($image_types as $image_type) {
 
             // grab the records we want to process
             switch ($image_type) {
                 case 'users':
-                    $recs = \App\Models\User::where('photo', '!=', null)->get();
+                    $recs = User::where('photo', '!=', null)->get();
                     break;
                 case 'teams':
-                    $recs = \App\Models\Team::where('photo', '!=', null)->get();
+                    $recs = Team::where('photo', '!=', null)->get();
                     break;
                 case 'gatekeepers':
-                    $recs = \App\Models\Gatekeeper::where('photo', '!=', null)->get();
+                    $recs = Gatekeeper::where('photo', '!=', null)->get();
                     break;
             }
             $this->comment('Processing images for '.$image_type);
@@ -100,31 +92,33 @@ class RegenerateThumbnails extends Command
                     if ($image_file != null) {
                         $this->info('Processing '.$image_file);
                         // generate thumbnails
-                        $img = Image::make($image_path.$image_file)->orientate();
+                        // reading turns the photo the right way up
+                        $img = Images::read($image_path.$image_file);
                         // if we started with a PNG file, create a JPEG version
                         if ($image_ext == 'png') {
-                            $img->save($image_path.$rec->photo.'.jpeg');
+                            $img->save($image_path.$rec->photo.'.jpeg', quality: Images::JPEG_QUALITY);
                         }
 
                         // if image is not 1:1 aspect ratio, fill it out before resizing
                         if ($img->width() != $img->height()) {
                             if ($img->width() > $img->height()) {
-                                $img->resizeCanvas(null, $img->width(), 'center', false, 'ffffff');
+                                $img->resizeCanvas($img->width(), $img->width(), 'ffffff');
                             } else {
-                                $img->resizeCanvas($img->height(), null, 'center', false, 'ffffff');
+                                $img->resizeCanvas($img->height(), $img->height(), 'ffffff');
                             }
                         }
 
                         $img->resize(512, 512);
-                        $img->save($image_path.$rec->photo.'-512px.jpeg');
+                        $img->save($image_path.$rec->photo.'-512px.jpeg', quality: Images::JPEG_QUALITY);
 
                         $img->resize(256, 256);
-                        $img->save($image_path.$rec->photo.'-256px.jpeg');
+                        $img->save($image_path.$rec->photo.'-256px.jpeg', quality: Images::JPEG_QUALITY);
 
                         $img->resize(128, 128);
-                        $img->save($image_path.$rec->photo.'-128px.jpeg');
+                        $img->save($image_path.$rec->photo.'-128px.jpeg', quality: Images::JPEG_QUALITY);
                     } else {
                         $this->error('Could not find image - '.$rec->photo);
+                        $missing++;
                     }
                 }
             } else {
@@ -133,5 +127,8 @@ class RegenerateThumbnails extends Command
         }
 
         $this->info('Thumbnail generation complete.');
+
+        // The other images were done, but a missing one needs looking at.
+        return $missing === 0 ? self::SUCCESS : self::FAILURE;
     }
 }

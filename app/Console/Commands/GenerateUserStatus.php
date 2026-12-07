@@ -2,25 +2,17 @@
 
 namespace App\Console\Commands;
 
+use App\Models\User;
+use App\Models\UserStatus;
 use Carbon\Carbon;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Signature('generate:userstatus')]
+#[Description('Generates User Status table from previous user dates')]
 class GenerateUserStatus extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'generate:userstatus';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Generates User Status table from previous user dates';
-
     /**
      * Create a new command instance.
      *
@@ -33,10 +25,8 @@ class GenerateUserStatus extends Command
 
     /**
      * Execute the console command.
-     *
-     * @return mixed
      */
-    public function handle()
+    public function handle(): int
     {
         $this->info('Generating user status...');
 
@@ -45,17 +35,18 @@ class GenerateUserStatus extends Command
         if (\DB::table('user_statuses')->count() != 0) {
             $this->error('User status table is not empty, aborting');
 
-            return false;
+            return self::FAILURE;
         }
 
         // get all users
-        $users = \App\Models\User::all();
+        $users = User::all();
+        $problems = 0;
 
         foreach ($users as $user) {
             $this->info('Processing '.$user->get_name());
 
             if ($user->date_applied != null) {
-                $rec = new \App\Models\UserStatus([
+                $rec = new UserStatus([
                     'user_id' => $user->id,
                     'status' => 'applicant',
                     'updated_by' => 0,
@@ -68,7 +59,7 @@ class GenerateUserStatus extends Command
             }
 
             if ($user->date_admitted != null) {
-                $rec = new \App\Models\UserStatus([
+                $rec = new UserStatus([
                     'user_id' => $user->id,
                     'status' => 'active',
                     'updated_by' => 0,
@@ -81,11 +72,12 @@ class GenerateUserStatus extends Command
             } else {
                 if ($user->status != 'applicant') {
                     $this->error('No date admitted for '.$user->get_name());
+                    $problems++;
                 }
             }
 
             if ($user->date_withdrawn != null) {
-                $rec = new \App\Models\UserStatus([
+                $rec = new UserStatus([
                     'user_id' => $user->id,
                     'status' => 'inactive',
                     'updated_by' => 0,
@@ -98,7 +90,7 @@ class GenerateUserStatus extends Command
             }
 
             if (($user->date_hiatus_start != null) && ($user->date_hiatus_end != null)) {
-                $rec = new \App\Models\UserStatus([
+                $rec = new UserStatus([
                     'user_id' => $user->id,
                     'status' => 'hiatus',
                     'updated_by' => 0,
@@ -108,7 +100,7 @@ class GenerateUserStatus extends Command
 
                 $rec->save(['timestamps' => false]);
 
-                $rec = new \App\Models\UserStatus([
+                $rec = new UserStatus([
                     'user_id' => $user->id,
                     'status' => 'active',
                     'updated_by' => 0,
@@ -122,5 +114,8 @@ class GenerateUserStatus extends Command
                 unset($rec);
             }
         }
+
+        // Every member was processed, but one with an error needs looking at.
+        return $problems === 0 ? self::SUCCESS : self::FAILURE;
     }
 }
