@@ -2,24 +2,15 @@
 
 namespace App\Console\Commands;
 
+use App\Models\User;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Signature('generate:memberids')]
+#[Description('Generates a unique membership ID for all users based on date_admitted (sorted alphabetically)')]
 class GenerateMemberID extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'generate:memberids';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Generates a unique membership ID for all users based on date_admitted (sorted alphabetically)';
-
     /**
      * Create a new command instance.
      *
@@ -32,15 +23,13 @@ class GenerateMemberID extends Command
 
     /**
      * Execute the console command.
-     *
-     * @return mixed
      */
-    public function handle()
+    public function handle(): int
     {
         $this->info('Generating membership IDs');
 
         // get all users
-        $users = \App\Models\User::where('date_admitted', '!=', null)->orderby('date_admitted')->orderby('first_preferred')->get();
+        $users = User::where('date_admitted', '!=', null)->orderby('date_admitted')->orderby('first_preferred')->get();
 
         $member_id = 1;
         foreach ($users as $user) {
@@ -49,5 +38,7 @@ class GenerateMemberID extends Command
             $user->save();
             $member_id++;
         }
+
+        return self::SUCCESS;
     }
 }

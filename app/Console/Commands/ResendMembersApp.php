@@ -2,38 +2,30 @@
 
 namespace App\Console\Commands;
 
+use App\Mail\MemberApp;
+use App\Models\User;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Signature('email:memberapp {--email= : Member email address (will re-send latest application) } {--recipient= : Recipient address to send emails (overrides pre-configured options)}')]
+#[Description('Resends a membership application')]
 class ResendMembersApp extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'email:memberapp {--email= : Member email address (will re-send latest application) } {--recipient= : Recipient address to send emails (overrides pre-configured options)}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Resends a membership application';
-
-    /**
      * Execute the console command.
-     *
-     * @return int
      */
-    public function handle()
+    public function handle(): int
     {
         if ($this->option('email')) {
 
             // retrieve user account
-            $user = \App\Models\User::where('email', $this->option('email'))->first();
+            $user = User::where('email', $this->option('email'))->first();
 
             if ($user == null) {
                 $this->error('No member found with that email address.');
+
+                return self::FAILURE;
             }
 
             if ($this->option('recipient')) {
@@ -44,6 +36,11 @@ class ResendMembersApp extends Command
 
             // retrieve latest membership application for this email address
             $form = $user->memberapp()->latest()->first();
+            if ($form === null) {
+                $this->error('No membership application found for '.$user->get_name().'.');
+
+                return self::FAILURE;
+            }
 
             $responses = json_decode($form->data, true);
 
@@ -56,18 +53,28 @@ class ResendMembersApp extends Command
                 'form_data' => $responses,
             ];
 
+            foreach (['members', 'admin'] as $destination) {
+                if (! MemberApp::canBeSent($destination, $recipient)) {
+                    $this->error("No address is configured for the $destination copy; nothing was sent.");
+
+                    return self::FAILURE;
+                }
+            }
+
             // send email to members (limited contact info)
-            \Mail::send(new \App\Mail\MemberApp($email_data, 'members'));
+            \Mail::send(new MemberApp($email_data, 'members'));
 
             // send email to admins (full contact info)
-            \Mail::send(new \App\Mail\MemberApp($email_data, 'admin'));
+            \Mail::send(new MemberApp($email_data, 'admin'));
 
             $this->info('Membership Application emails for '.$user->get_name().' sent.');
 
         } else {
             $this->error('No member email address specified.');
+
+            return self::FAILURE;
         }
 
-        return 0;
+        return self::SUCCESS;
     }
 }

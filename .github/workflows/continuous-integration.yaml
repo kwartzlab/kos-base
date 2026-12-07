@@ -12,6 +12,13 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.5
+          extensions: json, dom, curl, libxml, mbstring, pdo_sqlite, gd, zip
+          coverage: none
+
       - name: Prepare The Environment
         run: cp .env.example .env
 
@@ -22,7 +29,7 @@ jobs:
         run: php artisan key:generate
 
       - name: Run PHPUnit
-        run: phpunit
+        run: vendor/bin/phpunit
 
   lint:
     runs-on: ubuntu-24.04
@@ -34,15 +41,16 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: 8.1
-          extensions: json, dom, curl, libxml, mbstring
+          php-version: 8.5
+          extensions: json, dom, curl, libxml, mbstring, pdo_sqlite, gd, zip
           coverage: none
 
-      - name: Install Pint
-        run: composer global require laravel/pint
+      # The project's own Pint (the version in composer.lock), so CI and vendor/bin/pint agree.
+      - name: Install Composer Dependencies
+        run: composer install --no-progress --prefer-dist --no-scripts
 
       - name: Run Pint
-        run: pint --test
+        run: vendor/bin/pint --test
 
   pre-commit:
     runs-on: ubuntu-24.04

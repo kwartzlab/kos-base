@@ -6,33 +6,28 @@ use App\Http\Controllers\Api\FormSubmissionsController;
 use App\Http\Controllers\Api\UsersController;
 use App\Http\Controllers\Api\UserStatusesController;
 use App\Http\Controllers\PublicInfoController;
-use Illuminate\Http\Request;
 
 /*
 |--------------------------------------------------------------------------
 | API Routes
 |--------------------------------------------------------------------------
 |
-| Here is where you can register API routes for your application. These
-| routes are loaded by the RouteServiceProvider within a group which
-| is assigned the "api" middleware group. Enjoy building your API!
+| Loaded by bootstrap/app.php (withRouting) under the /api prefix with the
+| "api" middleware group.
 |
 */
-
-Route::middleware('auth:api')->get('/user', function (Request $request) {
-    return $request->user();
-});
-Route::middleware('api_token')->get('/token', [ApiTokenController::class, 'show']);
 
 Route::middleware('api_token')->get('/token', [ApiTokenController::class, 'show']);
 Route::middleware('api_token')->get('/users', [UsersController::class, 'index']);
 Route::middleware('api_token')->get('/users/{user}', [UsersController::class, 'show']);
-Route::middleware('api_token')->get('/form_submissions', [FormSubmissionsController::class, 'index']);
-Route::middleware('api_token')->get('/form_submissions/{form_submission}', [FormSubmissionsController::class, 'show']);
+
+// The outbox routes must come before /form_submissions/{form_submission}, which would otherwise treat "outbox" as an id.
 Route::middleware('api_token')->get('/form_submissions/outbox', [FormSubmissionOutboxController::class, 'index']);
 Route::middleware('api_token')->get('/form_submissions/outbox/next', [FormSubmissionOutboxController::class, 'next']);
 Route::middleware('api_token')->post('/form_submissions/outbox/{form_submission_outbox}', [FormSubmissionOutboxController::class, 'markProcessed']);
 Route::middleware('api_token')->get('/form_submissions/outbox/{form_submission_outbox}', [FormSubmissionOutboxController::class, 'show']);
+Route::middleware('api_token')->get('/form_submissions', [FormSubmissionsController::class, 'index']);
+Route::middleware('api_token')->get('/form_submissions/{form_submission}', [FormSubmissionsController::class, 'show']);
 
 Route::middleware('api_token')->get('/user_statuses/latest', [UserStatusesController::class, 'latest']);
 Route::middleware('api_token')->get('/user_statuses/upcoming', [UserStatusesController::class, 'upcoming']);

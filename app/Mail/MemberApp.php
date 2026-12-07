@@ -44,6 +44,16 @@ class MemberApp extends Mailable implements ShouldQueue
     }
 
     /**
+     * Whether a copy for this destination (members or admin) has somewhere to go: the recipient
+     * given, or else the configured address. Check this before sending: without a recipient,
+     * sending fails.
+     */
+    public static function canBeSent(string $destination, ?string $recipient = null): bool
+    {
+        return filled($recipient) || filled(config("kwartzlabos.membership_app.$destination.to"));
+    }
+
+    /**
      * Build the message.
      *
      * @return $this
@@ -87,10 +97,7 @@ class MemberApp extends Mailable implements ShouldQueue
                 break;
         }
 
-        // only send the message if there is a valid email address from the config, otherwise skip
-        if (count($this->to) > 0) {
-            return $this->view('emails.memberapp')
-                ->text('emails.memberapp_plain');
-        }
+        return $this->view('emails.memberapp')
+            ->text('emails.memberapp_plain');
     }
 }

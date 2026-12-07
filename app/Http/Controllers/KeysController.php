@@ -2,12 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Authentication;
+use App\Models\Gatekeeper;
+use App\Models\GatekeeperStatus;
+use App\Models\Key;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class KeysController extends Controller
 {
     // main json parsing function - redirects to internal procs and outputs result
-    public function index(Request $request)
+    public function index(Request $request): JsonResponse
     {
         if ($request->has('status')) {
             $status = $request->input('status');
@@ -63,7 +69,7 @@ class KeysController extends Controller
     private function process_auth($auth_key, $status_json, $ip_address)
     {
         if ($auth_key != null) {
-            $gatekeeper = \App\Models\Gatekeeper::where('auth_key', $auth_key)->where('status', 'enabled')->first();
+            $gatekeeper = Gatekeeper::where('auth_key', $auth_key)->where('status', 'enabled')->first();
             if ($gatekeeper != null) {
                 $gatekeeper->last_seen = now();
                 $gatekeeper->ip_address = $ip_address;
@@ -77,14 +83,14 @@ class KeysController extends Controller
 
                     // if no record, create one
                     if ($status == null) {
-                        $status = new \App\Models\GatekeeperStatus;
+                        $status = new GatekeeperStatus;
                     }
 
                     // verify more parameters if tool is in use
                     if ($new_status->status == 'inuse') {
                         if ((isset($new_status->user_lock_in)) && (isset($new_status->user_rfid))) {
                             // convert key into user id
-                            $user_key = \App\Models\Key::where('rfid', $new_status->user_rfid)->first();
+                            $user_key = Key::where('rfid', $new_status->user_rfid)->first();
 
                             if ($user_key == null) {
                                 // unknown user key - should not happen so return 403
@@ -149,7 +155,7 @@ class KeysController extends Controller
 
         if ($gatekeeper->is_default == 0) {
             // non-default gatekeeper -- only get authorized keys
-            foreach (\App\Models\User::where('status', 'active')->get() as $user) {
+            foreach (User::where('status', 'active')->get() as $user) {
                 if ($gatekeeper->shared_auth != 0) {
                     $gatekeeper_id = $gatekeeper->shared_auth;
                 } else {
@@ -164,7 +170,7 @@ class KeysController extends Controller
             }
         } else {
             // default gatekeeper - get all active users and their keys
-            foreach (\App\Models\User::where('status', 'active')->get() as $user) {
+            foreach (User::where('status', 'active')->get() as $user) {
                 if (! $user->flags->contains('flag', 'keys_disabled')) {
                     foreach ($user->keys as $key) {
                         $key_list[] = $key->rfid;
@@ -183,7 +189,7 @@ class KeysController extends Controller
         foreach ($payload as $row) {
             // find key in database
 
-            $key = \App\Models\Key::where('rfid', $row['rfid'])->first();
+            $key = Key::where('rfid', $row['rfid'])->first();
 
             if ($key != null) {
                 $key_id = $key->id;
@@ -193,7 +199,7 @@ class KeysController extends Controller
                 $user_id = 0;
             }
 
-            $authentication = new \App\Models\Authentication([
+            $authentication = new Authentication([
                 'gatekeeper_id' => $gatekeeper->id,
                 'rfid' => $row['rfid'],
                 'result' => $row['result'],
