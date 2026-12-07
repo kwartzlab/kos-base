@@ -15,22 +15,29 @@ sleep 1
 
 # Perform application first run initialization tasks
 
-# Generate encryption keys
-php artisan key:generate
+# Generate encryption keys, only once. A new key invalidates sessions and anything already encrypted.
+if [ -z "${APP_KEY}" ]; then
+    php artisan key:generate
+fi
 
 # Configure and initialize with data the database
 php artisan migrate
 
-# Seed fake data only in the local environment, and only once. Seeders are not idempotent.
+# Load the development base seed (database/seeders/data/base-seed.sql: made-up founders, the
+# lab's teams, doors and tools) only in the local environment, and only into a database with no
+# members yet. It is data only, for freshly migrated tables.
 if [ "${INITIAL_APP_ENV:-${APP_ENV:-production}}" != "local" ]; then
-    echo "Skipping db:seed outside the local environment."
-elif ! seeded=$(MYSQL_PWD="${DB_PASSWORD}" mysql -h"${DB_HOST}" -u"${DB_USERNAME}" "${DB_DATABASE}" -N \
-        -e "SELECT COUNT(*) FROM users WHERE email = 'superuser-dev@kwartzlab.ca'"); then
-    echo "Could not check whether the database is seeded; skipping db:seed."
-elif [ "${seeded}" != "0" ]; then
-    echo "Database already seeded; skipping db:seed."
+    echo "Skipping the base seed outside the local environment."
+elif ! members=$(MYSQL_PWD="${DB_PASSWORD}" mysql -h"${DB_HOST}" -u"${DB_USERNAME}" "${DB_DATABASE}" -N \
+        -e "SELECT COUNT(*) FROM users"); then
+    echo "Could not check whether the database is empty; skipping the base seed."
+elif [ "${members}" != "0" ]; then
+    echo "The database already has members; skipping the base seed."
+elif MYSQL_PWD="${DB_PASSWORD}" mysql -h"${DB_HOST}" -u"${DB_USERNAME}" "${DB_DATABASE}" \
+        < database/seeders/data/base-seed.sql; then
+    echo "Loaded the development base seed."
 else
-    php artisan db:seed
+    echo "Loading the development base seed failed."
 fi
 
 php artisan serve --host="0.0.0.0" --no-interaction

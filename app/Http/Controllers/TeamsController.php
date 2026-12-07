@@ -2,23 +2,31 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Authorization;
+use App\Models\Gatekeeper;
+use App\Models\Team;
+use App\Models\TeamAssignment;
+use App\Models\TeamRequest;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\View\View;
 
 class TeamsController extends Controller
 {
     /**
      * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
      */
-    public function index()
+    public function index(): View
     {
 
         // get teams user belongs to
         $my_teams = \Auth::user()->teams()->get();
         $my_teams = $my_teams->unique();
 
-        $teams = \App\Models\Team::all();
+        $teams = Team::all();
 
         $other_teams = [];
         $team_roles = config('kwartzlabos.team_roles');
@@ -29,22 +37,26 @@ class TeamsController extends Controller
     /**
      * Manages teams (admin)
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function manage()
     {
         if (\Auth::user()->can('manage-teams')) {
-            $teams = \App\Models\Team::orderby('name')->get();
-            $team_assignments = \App\Models\TeamAssignment::where('status', 'new')->orderby('gatekeeper_id')->get();
+            $teams = Team::orderby('name')->get();
+            $team_assignments = TeamAssignment::where('status', 'new')->orderby('gatekeeper_id')->get();
 
             return view('teams.manage', compact('teams', 'team_assignments'));
+        } else {
+            $message = 'You do not have access to that resource.';
+
+            return redirect('/')->with('error', $message);
         }
     }
 
     // Team dashboard
     public function dashboard($team_id)
     {
-        $team = \App\Models\Team::find($team_id);
+        $team = Team::findOrFail($team_id);
 
         // ensure user is a member of team or a teams manager
         if (($team != null) && (($team->is_member()) || (\Auth::user()->can('manage-teams')))) {
@@ -55,16 +67,17 @@ class TeamsController extends Controller
 
             return view('teams.dashboard', compact('team', 'team_roles', 'team_members'));
         }
+
+        // not a member of the team, nor a teams manager
+        abort(403);
     }
 
     /**
      * Send training requests & view past requests
-     *
-     * @return \Illuminate\Http\Response
      */
-    public function training()
+    public function training(): View
     {
-        $gatekeepers = \App\Models\Gatekeeper::where('status', 'enabled')->orderby('name')->get();
+        $gatekeepers = Gatekeeper::where('status', 'enabled')->orderby('name')->get();
         $request_status = config('kwartzlabos.team_request_status');
 
         return view('teams.training', compact('gatekeepers', 'request_status'));
@@ -73,22 +86,24 @@ class TeamsController extends Controller
     /**
      * Send training requests & view past requests
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function training_request($gatekeeper)
     {
-        $gatekeeper_requested = \App\Models\Gatekeeper::where(['status' => 'enabled', 'id' => $gatekeeper])->first();
+        // an id that doesn't exist is "not found"; a disabled tool gets the message below
+        Gatekeeper::findOrFail($gatekeeper);
+        $gatekeeper_requested = Gatekeeper::where(['status' => 'enabled', 'id' => $gatekeeper])->first();
         if (! $gatekeeper_requested == null) {
             $team = $gatekeeper_requested->team()->first();
             // check if request has already been submitted
-            $request = \App\Models\TeamRequest::whereNotIn('status', ['cancelled', 'failed'])->where(['request_type' => 'training', 'user_id' => \Auth::user()->id, 'gatekeeper_id' => $gatekeeper_requested->id])->first();
+            $request = TeamRequest::whereNotIn('status', ['cancelled', 'failed'])->where(['request_type' => 'training', 'user_id' => \Auth::user()->id, 'gatekeeper_id' => $gatekeeper_requested->id])->first();
             if ($request == null) {      // save request
                 if ($team == null) {
                     $team_id = 0;
                 } else {
                     $team_id = $team->id;
                 }
-                \App\Models\TeamRequest::create([
+                TeamRequest::create([
                     'request_type' => 'training',
                     'status' => 'new',
                     'user_id' => \Auth::user()->id,
@@ -125,9 +140,9 @@ class TeamsController extends Controller
         return ($team != null) && ((\Auth::user()->can('manage-teams')) || ($team->is_lead()));
     }
 
-    public function training_cancel($request_id)
+    public function training_cancel($request_id): JsonResponse
     {
-        $training_request = \App\Models\TeamRequest::find($request_id);
+        $training_request = TeamRequest::findOrFail($request_id);
 
         // ensure it's the user's request (or is a trainer for the gatekeeper)
         if (($training_request != null) && (($training_request->user_id == \Auth::user()->id) || ($this->is_trainer_for_request($training_request)))) {
@@ -140,9 +155,9 @@ class TeamsController extends Controller
         }
     }
 
-    public function training_pass($request_id)
+    public function training_pass($request_id): JsonResponse
     {
-        $training_request = \App\Models\TeamRequest::find($request_id);
+        $training_request = TeamRequest::findOrFail($request_id);
 
         // only an approved trainer for the gatekeeper may pass a request (never the requester themselves)
         if ($this->is_trainer_for_request($training_request)) {
@@ -152,9 +167,9 @@ class TeamsController extends Controller
             $gatekeeper = $training_request->gatekeeper()->first();
 
             // Authorize user for gatekeepers
-            $authorization = \App\Models\Authorization::where(['gatekeeper_id' => $gatekeeper->id, 'user_id' => $training_request->user_id])->get();
+            $authorization = Authorization::where(['gatekeeper_id' => $gatekeeper->id, 'user_id' => $training_request->user_id])->get();
             if (count($authorization) == 0) {
-                $authorization = \App\Models\Authorization::create([
+                $authorization = Authorization::create([
                     'user_id' => $training_request->user_id,
                     'gatekeeper_id' => $gatekeeper->id,
                 ]);
@@ -166,9 +181,9 @@ class TeamsController extends Controller
         }
     }
 
-    public function training_fail($request_id)
+    public function training_fail($request_id): JsonResponse
     {
-        $training_request = \App\Models\TeamRequest::find($request_id);
+        $training_request = TeamRequest::findOrFail($request_id);
 
         // only an approved trainer for the gatekeeper may fail a request
         if ($this->is_trainer_for_request($training_request)) {
@@ -183,7 +198,7 @@ class TeamsController extends Controller
 
     public function requests($team_id, $request_type)
     {
-        $team = \App\Models\Team::find($team_id);
+        $team = Team::findOrFail($team_id);
 
         if ($team != null) {
             if ($request_type == 'training') {
@@ -199,33 +214,37 @@ class TeamsController extends Controller
 
                     return redirect('/teams')->with('error', $message);
                 }
-            } elseif ($request_type == 'maintenance') {
             }
         }
+
+        // only training requests have a page (maintenance requests were never built)
+        abort(404);
     }
 
     /**
      * Show the form for creating a new resource.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function create()
     {
         if (\Auth::user()->can('manage-teams')) {
             // get all users
             $user_list = [];
-            foreach (\App\Models\User::where('status', 'active')->orderby('first_preferred')->get() as $user) {
+            foreach (User::where('status', 'active')->orderby('first_preferred')->get() as $user) {
                 $user_list[$user->id] = $user->get_name();
             }
 
             return view('teams.create', ['user_list' => $user_list]);
+        } else {
+            $message = 'You do not have access to that resource.';
+
+            return redirect('/')->with('error', $message);
         }
     }
 
     /**
      * Store a newly created resource in storage.
-     *
-     * @return \Illuminate\Http\Response
      */
     public function store(Request $request)
     {
@@ -235,7 +254,7 @@ class TeamsController extends Controller
 
         if (\Auth::user()->can('manage-teams')) {
             // save team
-            $team = \App\Models\Team::create([
+            $team = Team::create([
                 'name' => $request->input('name'),
                 'description' => $request->input('description'),
             ]);
@@ -272,13 +291,10 @@ class TeamsController extends Controller
 
     /**
      * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
      */
     public function show($id)
     {
-        $team = \App\Models\Team::find($id);
+        $team = Team::findOrFail($id);
 
         if ($team != null) {
             $team_roles = config('kwartzlabos.team_roles');
@@ -290,12 +306,11 @@ class TeamsController extends Controller
     /**
      * Show the form for editing the specified resource.
      *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function edit($id)
     {
-        $team = \App\Models\Team::find($id);
+        $team = Team::findOrFail($id);
 
         if (! $this->can_edit_team($team)) {
             $message = 'You do not have access to that resource.';
@@ -305,7 +320,7 @@ class TeamsController extends Controller
 
         // get all users
         $user_list = [];
-        foreach (\App\Models\User::where('status', 'active')->orderby('first_preferred')->get() as $user) {
+        foreach (User::where('status', 'active')->orderby('first_preferred')->get() as $user) {
             $user_list[$user->id] = $user->get_name();
         }
 
@@ -330,14 +345,11 @@ class TeamsController extends Controller
 
     /**
      * Update the specified resource in storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, $id): RedirectResponse
     {
         // load existing record
-        $team = \App\Models\Team::find($id);
+        $team = Team::findOrFail($id);
 
         if (! $this->can_edit_team($team)) {
             $message = 'You do not have access to that resource.';
@@ -368,7 +380,7 @@ class TeamsController extends Controller
                 if ($request->has($team_role)) {
                     // go through existing records and add/update based on the form input
                     foreach ($request->input($team_role) as $key => $user_id) {
-                        if (\App\Models\TeamAssignment::where(['user_id' => $user_id, 'team_role' => $team_role, 'team_id' => $team->id])->count() == 0) {
+                        if (TeamAssignment::where(['user_id' => $user_id, 'team_role' => $team_role, 'team_id' => $team->id])->count() == 0) {
                             $team->assignments()->create(['user_id' => $user_id, 'team_role' => $team_role, 'team_id' => $team->id]);
                         }
                         // find all relevant assignments and delete those which aren't in the form input
@@ -398,14 +410,11 @@ class TeamsController extends Controller
 
     /**
      * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
      */
-    public function destroy($id)
+    public function destroy($id): JsonResponse
     {
         if (\Gate::allows('manage-teams')) {
-            $team = \App\Models\Team::find($id);
+            $team = Team::findOrFail($id);
 
             // remove team ID from any associated gatekeepers
             $gatekeepers = $team->gatekeepers()->get();

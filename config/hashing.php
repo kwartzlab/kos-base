@@ -1,52 +1,21 @@
 <?php
 
+/*
+|--------------------------------------------------------------------------
+| Password hashing
+|--------------------------------------------------------------------------
+|
+| Only what kOS changes from Laravel's defaults (vendor/laravel/framework/config/hashing.php).
+|
+*/
+
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Default Hash Driver
-    |--------------------------------------------------------------------------
-    |
-    | This option controls the default hash driver that will be used to hash
-    | passwords for your application. By default, the bcrypt algorithm is
-    | used; however, you remain free to modify this option if you wish.
-    |
-    | Supported: "bcrypt", "argon", "argon2id"
-    |
-    */
-
-    'driver' => 'bcrypt',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Bcrypt Options
-    |--------------------------------------------------------------------------
-    |
-    | Here you may specify the configuration options that should be used when
-    | passwords are hashed using the Bcrypt algorithm. This will allow you
-    | to control the amount of time it takes to hash the given password.
-    |
-    */
-
-    'bcrypt' => [
-        'rounds' => env('BCRYPT_ROUNDS', 10),
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Argon Options
-    |--------------------------------------------------------------------------
-    |
-    | Here you may specify the configuration options that should be used when
-    | passwords are hashed using the Argon algorithm. These will allow you
-    | to control the amount of time it takes to hash the given password.
-    |
-    */
-
-    'argon' => [
-        'memory' => 65536,
-        'threads' => 1,
-        'time' => 4,
-    ],
+    // Laravel rehashes a password at login when its stored hash uses older settings. Production's
+    // hashes are bcrypt cost 10 and new ones are cost 12 (BCRYPT_ROUNDS), so every member's first
+    // login after the Laravel 13 upgrade would rewrite their hash, and each rewrite would be one
+    // more audit entry. Off: old hashes keep working, and a member gets a cost-12 hash the next
+    // time they change their password.
+    'rehash_on_login' => false,
 
 ];

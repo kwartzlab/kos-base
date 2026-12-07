@@ -2,24 +2,15 @@
 
 namespace App\Console\Commands;
 
+use App\Models\User;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Signature('userflag:remove {--email= : Removes flag for specific user by email address (if omitted, flag will be removed from all users)} {flag}')]
+#[Description('Removes a user flag for one or all users')]
 class UserFlagRemove extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'userflag:remove {--email= : Removes flag for specific user by email address (if omitted, flag will be removed from all users)} {flag}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Removes a user flag for one or all users';
-
     /**
      * Create a new command instance.
      *
@@ -32,28 +23,28 @@ class UserFlagRemove extends Command
 
     /**
      * Execute the console command.
-     *
-     * @return mixed
      */
-    public function handle()
+    public function handle(): int
     {
 
         // ensure user flag is defined in kos config
         if (array_key_exists($this->argument('flag'), config('kwartzlabos.user_flags'))) {
             if ($this->option('email')) {                   // specific user
                 // lookup email address
-                $user = \App\Models\User::where('email', $this->option('email'))->first();
+                $user = User::where('email', $this->option('email'))->first();
                 if ($user != null) {
 
                     // remove flag
                     if ($user->flags->contains('flag', $this->argument('flag'))) {
                         $this->info('Removing flag *'.$this->argument('flag').'* for '.$user->get_name());
-                        $user->flags()->where('flag', $this->argument('flag'))->delete();
+                        $user->flags()->where('flag', $this->argument('flag'))->get()->each->delete();
                     } else {
                         $this->info('Removing flag *'.$this->argument('flag').'* for '.$user->get_name().' - not set, skipping');
                     }
                 } else {
                     $this->error('No user found with email address '.$this->option('email'));
+
+                    return self::FAILURE;
                 }
             } else {                                        // all users
 
@@ -61,12 +52,12 @@ class UserFlagRemove extends Command
                     $this->info('Removing flag *'.$this->argument('flag').'* for all users...');
 
                     // get all users
-                    $users = \App\Models\User::orderby('first_name')->orderby('last_name')->get();
+                    $users = User::orderby('first_name')->orderby('last_name')->get();
                     foreach ($users as $user) {
                         // skip if flag already exists
                         if ($user->flags->contains('flag', $this->argument('flag'))) {
                             $this->info('Removing flag *'.$this->argument('flag').'* for '.$user->get_name());
-                            $user->flags()->where('flag', $this->argument('flag'))->delete();
+                            $user->flags()->where('flag', $this->argument('flag'))->get()->each->delete();
                         } else {
                             $this->info('Removing flag *'.$this->argument('flag').'* for '.$user->get_name().' - not set, skipping');
                         }
@@ -75,6 +66,10 @@ class UserFlagRemove extends Command
             }
         } else {
             $this->error('Unknown user flag: '.$this->argument('flag'));
+
+            return self::FAILURE;
         }
+
+        return self::SUCCESS;
     }
 }
