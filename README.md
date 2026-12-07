@@ -200,7 +200,13 @@ The `phpunit.xml` file is configured to run unit tests in an [in-memory sqlite](
 ./vendor/bin/phpunit
 ```
 
-This will run every test in the application. To run specific tests, you can filter by class name:
+This runs every test except the development data synthesizer's, which have their own suite (see `tests/Synthesizer/README.md`):
+
+```shell
+./vendor/bin/phpunit --testsuite Synthesizer
+```
+
+To run specific tests, you can filter by class name:
 
 ```shell
 ./vendor/bin/phpunit --filter=HttpsProtocolTest

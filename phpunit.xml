@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" backupGlobals="false" bootstrap="bootstrap/autoload.php" colors="true" processIsolation="false" stopOnFailure="false" xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/12.5/phpunit.xsd" cacheDirectory=".phpunit.cache" backupStaticProperties="false">
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" backupGlobals="false" bootstrap="bootstrap/autoload.php" colors="true" processIsolation="false" stopOnFailure="false" xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/12.5/phpunit.xsd" cacheDirectory=".phpunit.cache" defaultTestSuite="Feature Tests,Unit Tests" backupStaticProperties="false">
   <testsuites>
     <testsuite name="Feature Tests">
       <directory suffix="Test.php">./tests/Feature</directory>
     </testsuite>
     <testsuite name="Unit Tests">
       <directory suffix="Test.php">./tests/Unit</directory>
+    </testsuite>
+    <!-- The development data synthesizer (app/DevSeed): not run by default; see tests/Synthesizer/README.md -->
+    <testsuite name="Synthesizer">
+      <directory suffix="Test.php">./tests/Synthesizer</directory>
     </testsuite>
   </testsuites>
   <php>
@@ -15,6 +19,7 @@
     <env name="QUEUE_DRIVER" value="sync"/>
     <env name="DB_CONNECTION" value="sqlite"/>
     <env name="DB_DATABASE" value=":memory:"/>
+    <env name="SYNTHETIC_DATA_TOOLS" value="true"/>
     <env name="PULSE_ENABLED" value="false"/>
     <env name="BROADCAST_CONNECTION" value="null"/>
     <env name="NIGHTWATCH_ENABLED" value="false"/>
