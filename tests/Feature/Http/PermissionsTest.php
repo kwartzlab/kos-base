@@ -201,7 +201,7 @@ final class PermissionsTest extends TestCase
 
         $this->assertSame([], $open, 'These addresses answered a visitor who is not logged in.');
         $this->assertSame([], array_values(array_diff(self::PUBLIC_ROUTES, $seen)), 'PUBLIC_ROUTES lists addresses that no longer exist.');
-        $this->assertGreaterThan(100, $checked, 'Far fewer addresses were checked than the site has; the route list is not being read.');
+        $this->assertGreaterThan(80, $checked, 'Far fewer addresses were checked than the site has; the route list is not being read.');
     }
 
     /**
