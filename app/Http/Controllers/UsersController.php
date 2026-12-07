@@ -3,11 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Mail\SlackInvite;
+use App\Models\Form;
+use App\Models\FormSubmission;
+use App\Models\Key;
+use App\Models\User;
+use App\Models\UserFlag;
 use App\Models\UserStatus;
 use App\Traits\UserStatusTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -30,9 +36,9 @@ class UsersController extends Controller
         }
 
         if ($filter == 'all') {
-            $users = \App\Models\User::orderby('first_preferred')->get();
+            $users = User::orderby('first_preferred')->get();
         } else {
-            $users = \App\Models\User::where('status', $filter)->orderby('first_preferred')->get();
+            $users = User::where('status', $filter)->orderby('first_preferred')->get();
         }
 
         // Add All to status options (for filtering purposes)
@@ -61,7 +67,7 @@ class UsersController extends Controller
     {
 
         // See if we have an form designated as a new user application and redirect if needed
-        $form = \App\Models\Form::where('special_form', 'new_user_app')->first();
+        $form = Form::where('special_form', 'new_user_app')->first();
         if ($form != null) {
             \Session::flash('skip_individual_errors', 1);
             $form_fields = json_decode($form->fields);
@@ -75,14 +81,14 @@ class UsersController extends Controller
     /**
      * Store a newly created resource in storage.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function store(Request $request) {}
 
     /**
      * Display the specified resource.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function show($id)
     {
@@ -94,7 +100,7 @@ class UsersController extends Controller
      */
     public function edit($id): View
     {
-        $user = \App\Models\User::find($id);
+        $user = User::find($id);
 
         // less messy to deal with an array than the direct config values
         $user_status = config('kwartzlabos.user_status');
@@ -106,9 +112,9 @@ class UsersController extends Controller
     public function check_attributes(Request $request): JsonResponse
     {
         if ($request->has('email')) {
-            $user = \App\Models\User::where('email', $request->input('email'))->first();
+            $user = User::where('email', $request->input('email'))->first();
         } elseif ($request->has('first_name') || $request->has('last_name')) {
-            $user = \App\Models\User::where(['first_name' => $request->input('first_name'), 'last_name' => $request->input('last_name')])->first();
+            $user = User::where(['first_name' => $request->input('first_name'), 'last_name' => $request->input('last_name')])->first();
         }
 
         if ($user != null) {
@@ -133,7 +139,7 @@ class UsersController extends Controller
     // adds or modifies a user status update
     public function update_status(Request $request, $id): JsonResponse
     {
-        $user = \App\Models\User::find($id);
+        $user = User::find($id);
 
         if ($user == null) {
             abort(403);
@@ -150,7 +156,7 @@ class UsersController extends Controller
             }
 
             // create new status update
-            $status = new \App\Models\UserStatus([
+            $status = new UserStatus([
                 'user_id' => $user->id,
                 'updated_by' => \Auth::user()->id,
                 'created_at' => $request->input('effective_date'),
@@ -194,7 +200,7 @@ class UsersController extends Controller
                     if ($request->filled('note')) {
                         $endingNote .= ' - '.$request->input('note');
                     }
-                    $status_end = new \App\Models\UserStatus([
+                    $status_end = new UserStatus([
                         'user_id' => $user->id,
                         'updated_by' => \Auth::user()->id,
                         'status' => 'active',
@@ -224,7 +230,7 @@ class UsersController extends Controller
         } elseif ($request->isMethod('delete')) {
             // find & delete status update
             if ($request->has('status_id')) {
-                $status = \App\Models\UserStatus::find($request->input('status_id'));
+                $status = UserStatus::find($request->input('status_id'));
 
                 // ensure this update is related to supplied user and was not created by kOS (not deletable)
                 if (($status != null) && ($status->user_id == $user->id) && ($status->updated_by > 0)) {
@@ -263,7 +269,7 @@ class UsersController extends Controller
                 'password' => 'confirmed',
             ]);
 
-            $user = \App\Models\User::find($id);
+            $user = User::find($id);
 
             $user->first_name = $request->input('first_name');
             $user->last_name = $request->input('last_name');
@@ -309,12 +315,12 @@ class UsersController extends Controller
 
                 return redirect('/users')->with('error', $message);
             } else {
-                $user = \App\Models\User::find($id);
+                $user = User::find($id);
 
                 if ($user->status == 'applicant') {
 
                     // remove related form entries
-                    $result = \App\Models\FormSubmission::where(['user_id' => $user->id, 'special_form' => 'new_user_app'])->delete();
+                    $result = FormSubmission::where(['user_id' => $user->id, 'special_form' => 'new_user_app'])->delete();
 
                     // remove user
                     $user->delete();
@@ -340,13 +346,13 @@ class UsersController extends Controller
             return response()->json('invalid', 500);
         } else {
             // get user
-            $user = \App\Models\User::find($user_id);
+            $user = User::find($user_id);
 
             // check specified flag and toggle it
             if ($user->flags->contains('flag', $flag)) {
                 $user->flags()->where('flag', $flag)->delete();
             } else {
-                $flag = new \App\Models\UserFlag(['flag' => $flag]);
+                $flag = new UserFlag(['flag' => $flag]);
                 $user->flags()->save($flag);
             }
 
@@ -357,7 +363,7 @@ class UsersController extends Controller
     // get key add form
     public function create_key($user_id)
     {
-        $user = \App\Models\User::find($user_id);
+        $user = User::find($user_id);
         if (count($user) != 0) {
             $page_title = 'Adding key for '.$user->name;
 
@@ -372,7 +378,7 @@ class UsersController extends Controller
             'rfid' => 'required',
         ]);
 
-        $user = \App\Models\Key::create([
+        $user = Key::create([
             'user_id' => $user_id,
             'rfid' => md5($request->input('rfid')),
             'description' => $request->input('description'),
@@ -386,7 +392,7 @@ class UsersController extends Controller
     // delete single key
     public function destroy_key($user_id, $key_id): RedirectResponse
     {
-        $key = \App\Models\Key::find($key_id);
+        $key = Key::find($key_id);
         $key->delete();
 
         $message = 'Key deleted successfully.';

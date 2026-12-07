@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\User;
 use App\Traits\UserStatusTrait;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -31,7 +32,7 @@ class ProcessUserStatusUpdates extends Command
         $this->info('['.date('Y-m-d G:i:s').'] Processing user status...');
 
         // grab all users and start processing statuses
-        $users = \App\Models\User::all();
+        $users = User::all();
 
         $bar = $this->output->createProgressBar(count($users));
 

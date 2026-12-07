@@ -2,10 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Authentication;
+use App\Models\Authorization;
+use App\Models\Gatekeeper;
+use App\Models\GatekeeperStatus;
+use App\Models\Team;
+use App\Models\TeamAssignment;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -14,12 +22,12 @@ class GatekeepersController extends Controller
     /**
      * Display a listing of the resource.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function index()
     {
         if (\Gate::allows('manage-gatekeepers')) {
-            $gatekeepers = \App\Models\Gatekeeper::orderby('name')->get();
+            $gatekeepers = Gatekeeper::orderby('name')->get();
 
             return view('gatekeeper.index', compact('gatekeepers'));
         } else {
@@ -46,7 +54,7 @@ class GatekeepersController extends Controller
     /**
      * Show the form for creating a new resource.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function create()
     {
@@ -56,7 +64,7 @@ class GatekeepersController extends Controller
             $auth_key = $this->generate_auth_key();
 
             // set up teams dropdown
-            $teams = \App\Models\Team::orderby('name')->get();
+            $teams = Team::orderby('name')->get();
             if (old('team_id')) {
                 $selected_team = old('team_id');
             } else {
@@ -64,7 +72,7 @@ class GatekeepersController extends Controller
             }
 
             // grab list of gatekeepers (for shared auth field)
-            $gatekeepers = \App\Models\Gatekeeper::where(['status' => 'enabled', 'is_default' => '0'])->where('type', '!=', 'training')->orderby('name')->get();
+            $gatekeepers = Gatekeeper::where(['status' => 'enabled', 'is_default' => '0'])->where('type', '!=', 'training')->orderby('name')->get();
             if (old('shared_auth')) {
                 $shared_auth = old('shared_auth');
             } else {
@@ -98,7 +106,7 @@ class GatekeepersController extends Controller
                 $is_default = 0;
             }
 
-            \App\Models\Gatekeeper::create([
+            Gatekeeper::create([
                 'name' => $request->input('name'),
                 'status' => $request->input('status'),
                 'type' => $request->input('type'),
@@ -124,10 +132,10 @@ class GatekeepersController extends Controller
      */
     public function show($id)
     {
-        $gatekeeper = \App\Models\Gatekeeper::find($id);
+        $gatekeeper = Gatekeeper::find($id);
 
         if ($gatekeeper != null) {
-            $active_users = \App\Models\User::where('status', 'active')->orderby('first_preferred')->get();
+            $active_users = User::where('status', 'active')->orderby('first_preferred')->get();
             $authorizations = [];
             $authorization_source_gatekeeper = null;
 
@@ -136,10 +144,10 @@ class GatekeepersController extends Controller
                 // Saw this was used in other places; don't think any of our tools use it
                 if ($gatekeeper->shared_auth != 0) {
                     $authorization_gatekeeper_id = $gatekeeper->shared_auth;
-                    $authorization_source_gatekeeper = \App\Models\Gatekeeper::find($gatekeeper->shared_auth);
+                    $authorization_source_gatekeeper = Gatekeeper::find($gatekeeper->shared_auth);
                 }
 
-                $authorizations = \App\Models\Authorization::with('user')
+                $authorizations = Authorization::with('user')
                     ->where('gatekeeper_id', $authorization_gatekeeper_id)
                     ->whereHas('user', function ($query) {
                         $query->where('status', 'active');
@@ -154,23 +162,23 @@ class GatekeepersController extends Controller
     /**
      * Show the form for editing the specified resource.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function edit($id)
     {
         if (\Gate::allows('manage-gatekeepers')) {
-            $gatekeeper = \App\Models\Gatekeeper::find($id);
+            $gatekeeper = Gatekeeper::find($id);
 
             // get all users who are not yet authorized
             $user_ids = [];
-            foreach (\App\Models\User::where('status', 'active')->orderby('first_preferred')->get() as $user) {
+            foreach (User::where('status', 'active')->orderby('first_preferred')->get() as $user) {
                 if ($user->is_trainer($id) === false) {
                     $user_ids[$user->id] = $user->get_name();
                 }
             }
 
             // set up teams dropdown
-            $teams = \App\Models\Team::orderby('name')->get();
+            $teams = Team::orderby('name')->get();
             if (old('team_id')) {
                 $selected_team = old('team_id');
             } else {
@@ -178,7 +186,7 @@ class GatekeepersController extends Controller
             }
 
             // grab list of gatekeepers (for shared auth field)
-            $gatekeepers = \App\Models\Gatekeeper::where(['status' => 'enabled', 'is_default' => '0'])->where('type', '!=', 'training')->where('id', '!=', $gatekeeper->id)->orderby('name')->get();
+            $gatekeepers = Gatekeeper::where(['status' => 'enabled', 'is_default' => '0'])->where('type', '!=', 'training')->where('id', '!=', $gatekeeper->id)->orderby('name')->get();
             if (old('shared_auth')) {
                 $shared_auth = old('shared_auth');
             } else {
@@ -209,11 +217,11 @@ class GatekeepersController extends Controller
                 $is_default = 0;
             }
 
-            $gatekeeper = \App\Models\Gatekeeper::find($id);
+            $gatekeeper = Gatekeeper::find($id);
 
             // if team was changed, update gatekeeper-specific team assignments
             if ($gatekeeper->team_id != $request->input('team_id')) {
-                $assignments = \App\Models\TeamAssignment::where('gatekeeper_id', $gatekeeper->id)->get();
+                $assignments = TeamAssignment::where('gatekeeper_id', $gatekeeper->id)->get();
                 if ($assignments != null) {
                     foreach ($assignments as $assignment) {
                         $assignment->team_id = $request->input('team_id');
@@ -260,20 +268,20 @@ class GatekeepersController extends Controller
                 'confirm' => 'required',
             ]);
 
-            $gatekeeper = \App\Models\Gatekeeper::find($id);
+            $gatekeeper = Gatekeeper::find($id);
             $gatekeeper->delete();
 
             // remove all authorizations for this gatekeeper as well
-            $result = \App\Models\Authorization::where('gatekeeper_id', $id)->delete();
+            $result = Authorization::where('gatekeeper_id', $id)->delete();
 
             // remove all authentication history
-            $result = \App\Models\Authentication::where('gatekeeper_id', $id)->delete();
+            $result = Authentication::where('gatekeeper_id', $id)->delete();
 
             // remove any gatekeeper-specific team assignments (eg trainers, maintainers)
-            $result = \App\Models\TeamAssignment::where('gatekeeper_id', $id)->delete();
+            $result = TeamAssignment::where('gatekeeper_id', $id)->delete();
 
             // remove current status info
-            $result = \App\Models\GatekeeperStatus::where('gatekeeper_id', $id)->delete();
+            $result = GatekeeperStatus::where('gatekeeper_id', $id)->delete();
 
             $message = 'Gatekeeper and related history deleted successfully.';
 
@@ -291,7 +299,7 @@ class GatekeepersController extends Controller
         if (\Gate::allows('manage-teams')) {
             switch ($request_action) {
                 case 'approve':
-                    $assignment = \App\Models\TeamAssignment::find($request_id);
+                    $assignment = TeamAssignment::find($request_id);
                     if ($assignment != null) {
                         $assignment->status = 'active';
                         $assignment->approved_by = \Auth::user()->id;
@@ -301,7 +309,7 @@ class GatekeepersController extends Controller
                     }
                     break;
                 case 'remove':
-                    $assignment = \App\Models\TeamAssignment::find($request_id);
+                    $assignment = TeamAssignment::find($request_id);
                     if ($assignment != null) {
                         $assignment->delete();
 
@@ -319,7 +327,7 @@ class GatekeepersController extends Controller
     {
 
         // get gatekeeper ID from request
-        $gatekeeper = \App\Models\Gatekeeper::find($gatekeeper_id);
+        $gatekeeper = Gatekeeper::find($gatekeeper_id);
 
         $team = $gatekeeper->team()->first();
         if ($team == null) {
@@ -339,7 +347,7 @@ class GatekeepersController extends Controller
 
         // ensure user actually has access
         if ((\Gate::allows('manage-gatekeepers')) || (($has_team) && ($team->is_lead()))) {
-            \App\Models\TeamAssignment::create([
+            TeamAssignment::create([
                 'user_id' => $user_id,
                 'team_id' => $team_id,
                 'team_role' => 'trainer',
@@ -358,7 +366,7 @@ class GatekeepersController extends Controller
     {
 
         // get gatekeeper ID from request
-        $gatekeeper = \App\Models\Gatekeeper::find($gatekeeper_id);
+        $gatekeeper = Gatekeeper::find($gatekeeper_id);
 
         $team = $gatekeeper->team()->first();
         if ($team == null) {
@@ -369,7 +377,7 @@ class GatekeepersController extends Controller
 
         // ensure user actually has access
         if ((\Gate::allows('manage-gatekeepers')) || (($has_team) && ($team->is_lead()))) {
-            $trainer = \App\Models\TeamAssignment::where(['user_id' => $trainer_id, 'gatekeeper_id' => $gatekeeper_id, 'team_role' => 'trainer'])->first();
+            $trainer = TeamAssignment::where(['user_id' => $trainer_id, 'gatekeeper_id' => $gatekeeper_id, 'team_role' => 'trainer'])->first();
             $trainer->delete();
 
             return response()->json(['status' => 'success', 'message' => 'Trainer Removed']);
@@ -383,7 +391,7 @@ class GatekeepersController extends Controller
     {
 
         // get gatekeeper ID from request
-        $gatekeeper = \App\Models\Gatekeeper::find($gatekeeper_id);
+        $gatekeeper = Gatekeeper::find($gatekeeper_id);
 
         $team = $gatekeeper->team()->first();
         if ($team == null) {
@@ -402,7 +410,7 @@ class GatekeepersController extends Controller
 
         // ensure user actually has access
         if ((\Gate::allows('manage-gatekeepers')) || (($has_team) && ($team->is_lead()))) {
-            \App\Models\TeamAssignment::create([
+            TeamAssignment::create([
                 'user_id' => $user_id,
                 'team_id' => $team_id,
                 'team_role' => 'maintainer',
@@ -421,7 +429,7 @@ class GatekeepersController extends Controller
     {
 
         // get gatekeeper ID from request
-        $gatekeeper = \App\Models\Gatekeeper::find($gatekeeper_id);
+        $gatekeeper = Gatekeeper::find($gatekeeper_id);
 
         $team = $gatekeeper->team()->first();
         if ($team == null) {
@@ -432,7 +440,7 @@ class GatekeepersController extends Controller
 
         // ensure user actually has access
         if ((\Gate::allows('manage-gatekeepers')) || (($has_team) && ($team->is_lead()))) {
-            $maintainer = \App\Models\TeamAssignment::where(['user_id' => $maintainer_id, 'gatekeeper_id' => $gatekeeper_id, 'team_role' => 'maintainer'])->first();
+            $maintainer = TeamAssignment::where(['user_id' => $maintainer_id, 'gatekeeper_id' => $gatekeeper_id, 'team_role' => 'maintainer'])->first();
             $maintainer->delete();
 
             return response()->json(['status' => 'success', 'message' => 'Maintainer Removed']);
@@ -445,7 +453,7 @@ class GatekeepersController extends Controller
     /* Open to gatekeeper managers and team members the gatekeeper is assigned to */
     public function dashboard($id)
     {
-        $gatekeeper = \App\Models\Gatekeeper::find($id);
+        $gatekeeper = Gatekeeper::find($id);
 
         if ($gatekeeper != null) {
             $team = $gatekeeper->team()->first();
@@ -457,11 +465,11 @@ class GatekeepersController extends Controller
             }
 
             if ((\Gate::allows('manage-gatekeepers')) || (($has_team) && ($team->is_member()))) {
-                $authorizations = \App\Models\Authorization::where('gatekeeper_id', $gatekeeper->id)->get();
+                $authorizations = Authorization::where('gatekeeper_id', $gatekeeper->id)->get();
 
                 // compile user list array with additional info for dropdowns
                 $all_users = [];
-                foreach (\App\Models\User::where('status', 'active')->orderby('first_preferred')->get() as $user) {
+                foreach (User::where('status', 'active')->orderby('first_preferred')->get() as $user) {
                     $all_users[$user->id] = [
                         'name' => $user->get_name(),
                         'is_trainer' => $user->is_trainer($gatekeeper->id),
@@ -492,7 +500,7 @@ class GatekeepersController extends Controller
     // shows tool lockouts with usage information (for general users)
     public function tool_list(): View
     {
-        $gatekeepers = \App\Models\Gatekeeper::where(['status' => 'enabled', 'type' => 'lockout'])->get();
+        $gatekeepers = Gatekeeper::where(['status' => 'enabled', 'type' => 'lockout'])->get();
 
         return view('gatekeeper.tools', compact('gatekeepers'));
     }
@@ -502,7 +510,7 @@ class GatekeepersController extends Controller
     {
 
         // get gatekeeper ID from request
-        $gatekeeper = \App\Models\Gatekeeper::find($request->input('gatekeeper_id'));
+        $gatekeeper = Gatekeeper::find($request->input('gatekeeper_id'));
 
         if ($gatekeeper == null) {
             abort(404);
@@ -513,13 +521,13 @@ class GatekeepersController extends Controller
         if ((\Gate::allows('manage-gatekeepers')) || ($gatekeeper->is_active_trainer())) {
 
             // make sure authorization isn't already in there
-            $authorization = \App\Models\Authorization::where(['gatekeeper_id' => $gatekeeper->id, 'user_id' => request('user_id')])->get();
+            $authorization = Authorization::where(['gatekeeper_id' => $gatekeeper->id, 'user_id' => request('user_id')])->get();
 
             if (count($authorization) > 0) {
                 $message = 'Authorization already exists for this gatekeeper.';
                 $message_type = 'info';
             } else {
-                $authorization = \App\Models\Authorization::create([
+                $authorization = Authorization::create([
                     'user_id' => request('user_id'),
                     'gatekeeper_id' => $gatekeeper->id,
                 ]);
@@ -539,7 +547,7 @@ class GatekeepersController extends Controller
     // de-authorizes a user from a gatekeeper
     public function revoke_auth($auth_id): JsonResponse
     {
-        $auth_record = \App\Models\Authorization::find($auth_id);
+        $auth_record = Authorization::find($auth_id);
         $gatekeeper = ($auth_record != null) ? $auth_record->gatekeeper()->first() : null;
 
         if (($auth_record != null) && ($gatekeeper != null)) {
@@ -560,7 +568,7 @@ class GatekeepersController extends Controller
     // de-authroizaes all users from a gatekeeper
     public function revoke_all_auth($gatekeeper_id): RedirectResponse
     {
-        \App\Models\Authorization::where('gatekeeper_id', $gatekeeper_id)->delete();
+        Authorization::where('gatekeeper_id', $gatekeeper_id)->delete();
 
         return redirect('/gatekeepers/'.$gatekeeper_id.'/dashboard');
     }

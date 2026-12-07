@@ -14,7 +14,7 @@ class Trainers extends Model implements Auditable
     // returns the name of the trainer this record is for
     public function name()
     {
-        $result = \App\Models\User::where('id', $this->user_id)->get();
+        $result = User::where('id', $this->user_id)->get();
 
         foreach ($result->pluck('first_name', 'last_name') as $lastname => $firstname) {
             $full_name = $firstname.' '.$lastname;
@@ -26,7 +26,7 @@ class Trainers extends Model implements Auditable
     // returns the name of the gatekeeper the training record is for
     public function gatekeeper()
     {
-        $result = \App\Models\Gatekeeper::where('id', $this->gatekeeper_id)->get();
+        $result = Gatekeeper::where('id', $this->gatekeeper_id)->get();
 
         return $result->pluck('name');
     }

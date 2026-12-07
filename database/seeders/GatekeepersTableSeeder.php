@@ -23,6 +23,6 @@ class GatekeepersTableSeeder extends Seeder
 
     private function createGatekeeper(int $count, string $name, string $type): void
     {
-        GateKeeper::factory()->count($count)->create(['name' => $name, 'type' => $type]);
+        Gatekeeper::factory()->count($count)->create(['name' => $name, 'type' => $type]);
     }
 }

@@ -2,8 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
+use App\Models\UserCert;
+use App\Models\UserSkill;
+use App\Models\UserSocial;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -15,7 +20,7 @@ class MembersController extends Controller
      */
     public function index($view = 'default'): View
     {
-        $users = \App\Models\User::where('status', 'active')->orwhere('status', 'hiatus')->orderby('first_preferred')->get();
+        $users = User::where('status', 'active')->orwhere('status', 'hiatus')->orderby('first_preferred')->get();
 
         $page_title = 'Member Directory ('.count($users).')';
 
@@ -25,7 +30,7 @@ class MembersController extends Controller
     // lists users with specific skill set
     public function skill($skill_id)
     {
-        $skill = \App\Models\UserSkill::find($skill_id);
+        $skill = UserSkill::find($skill_id);
         if ($skill == null) {
             return redirect('/members/')->with('info', 'Unknown Skill.');
         }
@@ -36,7 +41,7 @@ class MembersController extends Controller
     /**
      * Show the form for creating a new resource.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function create()
     {
@@ -46,7 +51,7 @@ class MembersController extends Controller
     /**
      * Store a newly created resource in storage.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function store(Request $request)
     {
@@ -56,7 +61,7 @@ class MembersController extends Controller
     /**
      * Display the specified resource.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function show($id)
     {
@@ -68,7 +73,7 @@ class MembersController extends Controller
      */
     public function edit($id): View
     {
-        $user = \App\Models\User::find($id);
+        $user = User::find($id);
 
         if ($id == \Auth::user()->id) {
             $page_title = 'My Profile';
@@ -77,7 +82,7 @@ class MembersController extends Controller
         }
 
         // build existing skills list
-        $skill_data = \App\Models\UserSkill::orderby('skill')->get();
+        $skill_data = UserSkill::orderby('skill')->get();
         $ex_skills = $skill_data->unique('skill');
 
         $existing_skills = [];
@@ -141,7 +146,7 @@ class MembersController extends Controller
      */
     public function update(Request $request, $id): RedirectResponse
     {
-        $user = \App\Models\User::find($id);
+        $user = User::find($id);
 
         $request->validate([
             'email' => 'required|unique:users,email,'.$user->id,
@@ -158,11 +163,11 @@ class MembersController extends Controller
             // compile socials
             if ($request->input('socials')) {
                 // remove existing records
-                \App\Models\UserSocial::where('user_id', $id)->delete();
+                UserSocial::where('user_id', $id)->delete();
                 // add form records
                 foreach ($request->input('socials') as $key => $social) {
                     if ($social['profile'] != null) {
-                        $social_rec = new \App\Models\UserSocial([
+                        $social_rec = new UserSocial([
                             'service' => $social['service'],
                             'profile' => $social['profile'],
                         ]);
@@ -174,10 +179,10 @@ class MembersController extends Controller
             // compile skills
             if ($request->input('skills')) {
                 // remove existing records
-                \App\Models\UserSkill::where('user_id', $id)->delete();
+                UserSkill::where('user_id', $id)->delete();
                 // add form records
                 foreach ($request->input('skills') as $key => $skill) {
-                    $skill_rec = new \App\Models\UserSkill(['skill' => $skill]);
+                    $skill_rec = new UserSkill(['skill' => $skill]);
                     $user->skills()->save($skill_rec);
                 }
             }
@@ -185,10 +190,10 @@ class MembersController extends Controller
             // compile certs
             if ($request->input('certs')) {
                 // remove existing records
-                \App\Models\UserCert::where('user_id', $id)->delete();
+                UserCert::where('user_id', $id)->delete();
                 // add form records
                 foreach ($request->input('certs') as $key => $cert) {
-                    $cert_rec = new \App\Models\UserCert([
+                    $cert_rec = new UserCert([
                         'type' => $cert['type'],
                         'name' => $cert['name'],
                         'expiry_date' => $cert['expiry_date'],
@@ -226,7 +231,7 @@ class MembersController extends Controller
     /**
      * Remove the specified resource from storage.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function destroy($id)
     {

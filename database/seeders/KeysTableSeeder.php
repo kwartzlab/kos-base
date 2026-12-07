@@ -12,7 +12,7 @@ class KeysTableSeeder extends Seeder
     {
         User::all()->each(function (User $user) {
             do {
-                $key = \App\Models\Key::create([
+                $key = Key::create([
                     'user_id' => $user->id,
                     'rfid' => md5(random_int(0, 9999999999)),
                     'description' => 'Added via seed',

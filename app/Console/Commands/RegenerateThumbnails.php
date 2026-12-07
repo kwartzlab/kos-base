@@ -2,6 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Gatekeeper;
+use App\Models\Team;
+use App\Models\User;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -54,13 +57,13 @@ class RegenerateThumbnails extends Command
             // grab the records we want to process
             switch ($image_type) {
                 case 'users':
-                    $recs = \App\Models\User::where('photo', '!=', null)->get();
+                    $recs = User::where('photo', '!=', null)->get();
                     break;
                 case 'teams':
-                    $recs = \App\Models\Team::where('photo', '!=', null)->get();
+                    $recs = Team::where('photo', '!=', null)->get();
                     break;
                 case 'gatekeepers':
-                    $recs = \App\Models\Gatekeeper::where('photo', '!=', null)->get();
+                    $recs = Gatekeeper::where('photo', '!=', null)->get();
                     break;
             }
             $this->comment('Processing images for '.$image_type);

@@ -1,9 +1,14 @@
 <?php
 
+use App\Http\Middleware\ApiTokenAuth;
+use App\Http\Middleware\CheckUserStatus;
+use App\Http\Middleware\HttpsProtocol;
 use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\HandleCors;
+use Illuminate\Session\Middleware\AuthenticateSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -23,19 +28,19 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->web([
-            \Illuminate\Session\Middleware\AuthenticateSession::class,
-            \App\Http\Middleware\HttpsProtocol::class,
-            \App\Http\Middleware\CheckUserStatus::class,
+            AuthenticateSession::class,
+            HttpsProtocol::class,
+            CheckUserStatus::class,
         ]);
 
         // Laravel 11 adds CORS handling by default; kOS never had it and its API has no
         // browser clients, so keep responses unchanged.
-        $middleware->remove(\Illuminate\Http\Middleware\HandleCors::class);
+        $middleware->remove(HandleCors::class);
 
         $middleware->throttleApi();
 
         $middleware->alias([
-            'api_token' => \App\Http\Middleware\ApiTokenAuth::class,
+            'api_token' => ApiTokenAuth::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Gatekeeper;
+use App\Models\Team;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -57,13 +60,13 @@ class ImageController extends Controller
                         if ($request->input('id') != 'new') {
                             // make sure user has permission to modify the user photo
                             if ((\Gate::allows('manage-users')) || ($request->input('id') == \Auth::user()->id)) {
-                                $rec = \App\Models\User::find($request->input('id'));
+                                $rec = User::find($request->input('id'));
                             }
                         }
                         break;
                     case 'teams':
                         // make sure user has permission to modify the team photo
-                        $team = \App\Models\Team::find($request->input('id'));
+                        $team = Team::find($request->input('id'));
                         if ($team != null) {
                             if ((\Gate::allows('manage-teams')) || ($team->is_lead())) {
                                 $rec = $team;
@@ -72,9 +75,9 @@ class ImageController extends Controller
                         break;
                     case 'gatekeepers':
                         // make sure user has permission to modify the gatekeeper photo
-                        $gatekeeper = \App\Models\Gatekeeper::find($request->input('id'));
+                        $gatekeeper = Gatekeeper::find($request->input('id'));
                         if ($gatekeeper != null) {
-                            $team = \App\Models\Team::find($gatekeeper->team_id);
+                            $team = Team::find($gatekeeper->team_id);
                             if ($team != null) {
                                 $has_team = true;
                             } else {
