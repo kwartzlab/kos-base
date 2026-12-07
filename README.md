@@ -178,18 +178,19 @@ The following command adds tables from the migrations up until now.
 php artisan migrate
 ```
 
-##### 7. Seed Database
+##### 7. Load the Base Seed
 
 You now have everything you need for the application to run, but your database is woefully empty.
-You will need users, forms, etc. for the application to reasonably be used and tested locally.
-This will seed everything you need for the application to run locally, such as test users and submission forms.
-Run the following command:
+The development base seed fills it with kwartzlab's teams, doors and tools, roles, the membership
+application form, and 28 made-up founders to log in as (see Test Users section). It is data only,
+so load it right after migrating, into empty tables:
 
 ```shell
-php artisan db:seed
+mysql -u homestead -p homestead < database/seeders/data/base-seed.sql
 ```
 
-One user of every role will be created. (see Test Users section)
+The Docker setup does this for you on its first start (local environment only). To start over,
+run `php artisan migrate:fresh` and load it again. See `database/seeders/data/README-base-seed.md`.
 
 ### Unit Testing ###
 
@@ -213,14 +214,15 @@ php artisan serve
 
 #### Test users ####
 
-The following users are created for each role:
+The base seed's founders are made-up members with named roles, for example:
 
-* `superuser-dev@kwartzlab.ca` (Superuser role)
-* `bod-dev@kwartzlab.ca` (Board of Directors role)
-* `kfa-dev@kwartzlab.ca` (Key Fob Assigner role)
-* `bookkeeper-dev@kwartzlab.ca` (Bookkeeper role)
+* `hannah.brooks@example.com`: board chair and Developers role (the default testing persona; not a superuser)
+* `marcus.webb@example.com`: Superusers
+* `yusuf.demir@example.com`: Key fob assigners
+* `leila.karimi@example.com`: Bookkeeper
+* `aisha.rahman@example.com`: Approved Trainers, 3D Printing lead
 
-Every user is created with the password `secret`.
+Every founder's password is `secret`. The full list is in `database/seeders/data/README-base-seed.md`.
 
 #### Test Email ####
 Set up a free development SMTP server. No emails will actually be sent!
