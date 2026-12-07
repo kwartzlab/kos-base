@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\UserRole;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class RoleController extends Controller
@@ -139,14 +140,9 @@ class RoleController extends Controller
         $acl_role->name = $request->input('name');
         $acl_role->description = $request->input('description');
 
-        // save User Role
-        $acl_role->save();
-
-        // clear existing role permissions
-        $acl_role->permissions()->delete();
-
+        // the permissions ticked on the form
+        $acl_attributes = [];
         if ($request->has('acl-attributes')) {
-            $acl_attributes = [];
             // combine all ACL elements from form into one big json
             foreach (request('acl-attributes') as $key => $acl_attribute) {
                 // convert json string to array
@@ -162,9 +158,23 @@ class RoleController extends Controller
                     'operation' => $acl_operation,
                 ];
             }
-
-            $acl_role->permissions()->createMany($acl_attributes);
         }
+
+        // save the role, and change only the permissions the form changed, so the audit log shows
+        // real changes; all or nothing
+        DB::transaction(function () use ($acl_role, $acl_attributes) {
+            $acl_role->save();
+
+            $wanted = collect($acl_attributes)->map(fn ($p) => $p['object'].':'.$p['operation']);
+            $existing = $acl_role->permissions()->get();
+            $existing->reject(fn ($p) => $wanted->contains($p->object.':'.$p->operation))->each->delete();
+            $have = $existing->map(fn ($p) => $p->object.':'.$p->operation);
+            foreach (collect($acl_attributes)->unique(fn ($p) => $p['object'].':'.$p['operation']) as $permission) {
+                if (! $have->contains($permission['object'].':'.$permission['operation'])) {
+                    $acl_role->permissions()->create($permission);
+                }
+            }
+        });
 
         $message = 'User Role updated successfully.';
 
@@ -189,10 +199,12 @@ class RoleController extends Controller
             return redirect('/roles')->with('error', $message);
         }
 
-        // delete role permissions first
-        $role->permissions()->delete();
-
-        $role->delete();
+        // the role's permissions first, one at a time so each removal is written to the audit
+        // log; all or nothing
+        DB::transaction(function () use ($role) {
+            $role->permissions()->get()->each->delete();
+            $role->delete();
+        });
 
         $message = 'User Role deleted successfully.';
 

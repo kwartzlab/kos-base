@@ -8,8 +8,10 @@ use App\Models\Form;
 use App\Models\FormSubmission;
 use App\Models\Gatekeeper;
 use App\Models\Role;
+use App\Models\RolePermission;
 use App\Models\TeamAssignment;
 use App\Models\User;
+use App\Models\UserCert;
 use App\Models\UserFlag;
 use App\Models\UserRole;
 use App\Models\UserStatus;
@@ -184,6 +186,75 @@ final class AuditLogGapsTest extends TestCase
         $flag = UserFlag::query()->create(['user_id' => $member->id, 'flag' => 'keys_disabled']);
         $this->artisan('userflag:remove', ['flag' => 'keys_disabled', '--email' => $member->email])->assertSuccessful();
         $this->assertTrue($this->deletedAudit(UserFlag::class, $flag->id)->exists(), 'userflag:remove');
+    }
+
+    /**
+     * Saving a profile used to delete every certificate and create them all again, even when
+     * nothing changed. Now a certificate of the same type and name is kept and only its expiry
+     * date is updated.
+     *
+     * Expects: saving with nothing changed writes no certificate audit entries. Then, changing
+     * one expiry date, dropping one certificate and adding one writes exactly one "updated", one
+     * "deleted" and one "created" entry.
+     */
+    public function test_saving_a_profile_logs_only_the_certificates_that_changed(): void
+    {
+        $member = $this->member();
+        $firstAid = UserCert::query()->forceCreate(['user_id' => $member->id, 'type' => 'firstaid', 'name' => 'Standard First Aid', 'expiry_date' => '2027-05-01']);
+        $forklift = UserCert::query()->forceCreate(['user_id' => $member->id, 'type' => 'professional', 'name' => 'Forklift', 'expiry_date' => '2026-12-31']);
+        $profile = ['email' => $member->email, 'address' => '1 New Street', 'city' => 'Waterloo', 'province' => 'ON', 'postal' => 'N2L 1A1'];
+        $certAudits = fn () => Audit::query()->where('auditable_type', UserCert::class)->orderBy('id')->get(['event', 'auditable_id']);
+        $before = $certAudits()->count();
+
+        $this->actingAs($member)->put("/members/{$member->id}", $profile + ['certs' => [
+            'a' => ['type' => 'firstaid', 'name' => 'Standard First Aid', 'expiry_date' => '2027-05-01'],
+            'b' => ['type' => 'professional', 'name' => 'Forklift', 'expiry_date' => '2026-12-31'],
+        ]])->assertRedirect();
+        $this->assertSame($before, $certAudits()->count(), 'nothing changed, nothing logged');
+
+        $this->actingAs($member)->put("/members/{$member->id}", $profile + ['certs' => [
+            'a' => ['type' => 'firstaid', 'name' => 'Standard First Aid', 'expiry_date' => '2030-05-01'],
+            'c' => ['type' => 'healthsafety', 'name' => 'WHMIS', 'expiry_date' => null],
+        ]])->assertRedirect();
+
+        $new = $certAudits()->slice($before)->map(fn ($a) => $a->event.':'.$a->auditable_id)->sort()->values()->all();
+        $whmis = UserCert::query()->where('name', 'WHMIS')->value('id');
+        $this->assertEqualsCanonicalizing(["updated:{$firstAid->id}", "deleted:{$forklift->id}", "created:{$whmis}"], $new);
+        $this->assertSame('2030-05-01', (string) $firstAid->fresh()->expiry_date);
+    }
+
+    /**
+     * Saving a role used to delete every permission and create them all again. Now only the
+     * permissions that were ticked or unticked change, and deleting a role audits each of its
+     * permissions.
+     *
+     * Expects: one "deleted" entry for the unticked permission and one "created" entry for the
+     * newly ticked one, none for the one left alone; then, deleting the role, a "deleted" entry
+     * for each remaining permission and the role.
+     */
+    public function test_saving_a_role_logs_only_the_permissions_that_changed(): void
+    {
+        $admin = $this->superuser();
+        $role = Role::query()->create(['name' => 'Bookkeeper', 'description' => '']);
+        $reports = RolePermission::query()->create(['role_id' => $role->id, 'object' => 'reports', 'operation' => 'manage']);
+        $users = RolePermission::query()->create(['role_id' => $role->id, 'object' => 'users', 'operation' => 'manage']);
+        $before = Audit::query()->where('auditable_type', RolePermission::class)->count();
+
+        $this->actingAs($admin)->put("/roles/{$role->id}", ['name' => 'Bookkeeper', 'description' => '', 'acl-attributes' => [
+            "{'reports':'manage'}", "{'gatekeepers':'manage'}",
+        ]])->assertRedirect();
+
+        $events = Audit::query()->where('auditable_type', RolePermission::class)->orderBy('id')->get()->slice($before)
+            ->map(fn ($a) => $a->event.':'.$a->auditable_id)->values()->all();
+        $gatekeepers = RolePermission::query()->where(['role_id' => $role->id, 'object' => 'gatekeepers'])->value('id');
+        $this->assertEqualsCanonicalizing(["deleted:{$users->id}", "created:{$gatekeepers}"], $events);
+        $this->assertNotNull($reports->fresh(), 'the permission left alone is the same record');
+
+        $this->actingAs($admin)->delete("/roles/{$role->id}", ['confirm' => 'on'])->assertRedirect('/roles');
+
+        $this->assertTrue($this->deletedAudit(RolePermission::class, $reports->id)->exists());
+        $this->assertTrue($this->deletedAudit(RolePermission::class, $gatekeepers)->exists());
+        $this->assertTrue($this->deletedAudit(Role::class, $role->id)->exists());
     }
 
     private function tool(array $attributes = []): Gatekeeper
