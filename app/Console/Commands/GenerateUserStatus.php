@@ -26,7 +26,7 @@ class GenerateUserStatus extends Command
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(): int
     {
         $this->info('Generating user status...');
 
@@ -35,11 +35,12 @@ class GenerateUserStatus extends Command
         if (\DB::table('user_statuses')->count() != 0) {
             $this->error('User status table is not empty, aborting');
 
-            return false;
+            return self::FAILURE;
         }
 
         // get all users
         $users = User::all();
+        $problems = 0;
 
         foreach ($users as $user) {
             $this->info('Processing '.$user->get_name());
@@ -71,6 +72,7 @@ class GenerateUserStatus extends Command
             } else {
                 if ($user->status != 'applicant') {
                     $this->error('No date admitted for '.$user->get_name());
+                    $problems++;
                 }
             }
 
@@ -112,5 +114,8 @@ class GenerateUserStatus extends Command
                 unset($rec);
             }
         }
+
+        // Every member was processed, but one with an error needs looking at.
+        return $problems === 0 ? self::SUCCESS : self::FAILURE;
     }
 }

@@ -26,8 +26,14 @@ class SendActiveMembersEmail extends Command
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(): int
     {
+        if (! RecentMembers::canBeSent()) {
+            $this->error('No recipient is configured (kwartzlabos.membership_app.admin.to); nothing was sent.');
+
+            return self::FAILURE;
+        }
+
         $this->info('Generating list of active members...');
 
         // get all active users
@@ -53,5 +59,7 @@ class SendActiveMembersEmail extends Command
         \Mail::send(new RecentMembers($email_data));
 
         $this->info('Email sent.');
+
+        return self::SUCCESS;
     }
 }

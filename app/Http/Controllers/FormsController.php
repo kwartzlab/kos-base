@@ -506,11 +506,15 @@ class FormsController extends Controller
                         'form_data' => $responses,
                     ];
 
-                    // send email to members (limited contact info)
-                    \Mail::send(new MemberApp($email_data, 'members'));
-
-                    // send email to admins (full contact info)
-                    \Mail::send(new MemberApp($email_data, 'admin'));
+                    // send email to members (limited contact info) and admins (full contact info),
+                    // each only if an address is configured for it
+                    foreach (['members', 'admin'] as $destination) {
+                        if (MemberApp::canBeSent($destination)) {
+                            \Mail::send(new MemberApp($email_data, $destination));
+                        } else {
+                            \Log::warning("No address is configured for the $destination copy of membership applications; it was not sent.");
+                        }
+                    }
 
                     \Mail::send(new MemberAppInterviewConfirmation($email_data));
 

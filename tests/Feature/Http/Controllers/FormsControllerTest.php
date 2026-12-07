@@ -11,6 +11,7 @@ use App\Services\Slack\KosBot;
 use Database\Seeders\FormsTableSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\MailManager;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use Mockery\MockInterface;
@@ -156,6 +157,29 @@ final class FormsControllerTest extends TestCase
 
         Mail::assertQueued(MemberApp::class, 2);
         $this->kosBot->shouldHaveReceived('postNewAppplicantMessage')->once();
+    }
+
+    /**
+     * When no address is configured for one copy of the application email, that copy is skipped
+     * and the application still goes through.
+     *
+     * Why: sending an email with no recipient fails, which would lose the applicant's submission
+     * at the last step. The addresses are set in config/kwartzlabos.php.
+     *
+     * Expects: only the admins' copy is queued, the applicant's account is created, and the
+     * missing copy is logged.
+     */
+    public function test_an_application_goes_through_when_a_copy_has_no_address(): void
+    {
+        config(['kwartzlabos.membership_app.members.to' => null]);
+        Log::spy();
+
+        $this->submitApplication(User::factory()->active()->create());
+
+        Mail::assertQueued(MemberApp::class, 1);
+        Mail::assertQueued(MemberApp::class, fn (MemberApp $mail) => $mail->destination === 'admin');
+        $this->assertTrue(FormSubmission::query()->exists());
+        Log::shouldHaveReceived('warning')->withArgs(fn ($message) => str_contains($message, 'members copy'))->once();
     }
 
     /**

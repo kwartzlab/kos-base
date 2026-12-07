@@ -27,7 +27,7 @@ class RegenerateThumbnails extends Command
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(): int
     {
         $image_type = $this->option('type');
 
@@ -47,10 +47,11 @@ class RegenerateThumbnails extends Command
             default:
                 $this->error('No valid image type specified. Valid: all, users, teams, gatekeepers');
 
-                return false;
+                return self::FAILURE;
         }
 
         $this->info('Regenerating image thumbnails');
+        $missing = 0;
 
         foreach ($image_types as $image_type) {
 
@@ -116,6 +117,7 @@ class RegenerateThumbnails extends Command
                         $img->save($image_path.$rec->photo.'-128px.jpeg');
                     } else {
                         $this->error('Could not find image - '.$rec->photo);
+                        $missing++;
                     }
                 }
             } else {
@@ -124,5 +126,8 @@ class RegenerateThumbnails extends Command
         }
 
         $this->info('Thumbnail generation complete.');
+
+        // The other images were done, but a missing one needs looking at.
+        return $missing === 0 ? self::SUCCESS : self::FAILURE;
     }
 }

@@ -24,6 +24,8 @@ class ResendMembersApp extends Command
 
             if ($user == null) {
                 $this->error('No member found with that email address.');
+
+                return self::FAILURE;
             }
 
             if ($this->option('recipient')) {
@@ -34,6 +36,11 @@ class ResendMembersApp extends Command
 
             // retrieve latest membership application for this email address
             $form = $user->memberapp()->latest()->first();
+            if ($form === null) {
+                $this->error('No membership application found for '.$user->get_name().'.');
+
+                return self::FAILURE;
+            }
 
             $responses = json_decode($form->data, true);
 
@@ -46,6 +53,14 @@ class ResendMembersApp extends Command
                 'form_data' => $responses,
             ];
 
+            foreach (['members', 'admin'] as $destination) {
+                if (! MemberApp::canBeSent($destination, $recipient)) {
+                    $this->error("No address is configured for the $destination copy; nothing was sent.");
+
+                    return self::FAILURE;
+                }
+            }
+
             // send email to members (limited contact info)
             \Mail::send(new MemberApp($email_data, 'members'));
 
@@ -56,8 +71,10 @@ class ResendMembersApp extends Command
 
         } else {
             $this->error('No member email address specified.');
+
+            return self::FAILURE;
         }
 
-        return 0;
+        return self::SUCCESS;
     }
 }

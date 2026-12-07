@@ -27,7 +27,7 @@ class ProcessUserStatusUpdates extends Command
     /**
      * Execute the console command.
      */
-    public function handle(): void
+    public function handle(): int
     {
         $this->info('['.date('Y-m-d G:i:s').'] Processing user status...');
 
@@ -55,5 +55,7 @@ class ProcessUserStatusUpdates extends Command
         } else {
             $this->info('['.date('Y-m-d G:i:s').'] Processing complete - no changes made');
         }
+
+        return self::SUCCESS;
     }
 }

@@ -26,6 +26,8 @@ class ResendMembersAppConfirmation extends Command
 
             if ($user == null) {
                 $this->error('No member found with that email address.');
+
+                return self::FAILURE;
             }
 
             if ($this->option('recipient')) {
@@ -36,6 +38,11 @@ class ResendMembersAppConfirmation extends Command
 
             // retrieve latest membership application for this email address
             $form = $user->memberapp()->latest()->first();
+            if ($form === null) {
+                $this->error('No membership application found for '.$user->get_name().'.');
+
+                return self::FAILURE;
+            }
 
             $responses = json_decode($form->data, true);
 
@@ -53,8 +60,10 @@ class ResendMembersAppConfirmation extends Command
             $this->info('Membership Application Confirmation emails for '.$user->get_name().' sent.');
         } else {
             $this->error('No member email address specified.');
+
+            return self::FAILURE;
         }
 
-        return 0;
+        return self::SUCCESS;
     }
 }

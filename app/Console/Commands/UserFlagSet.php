@@ -25,7 +25,7 @@ class UserFlagSet extends Command
     /**
      * Execute the console command.
      */
-    public function handle(): void
+    public function handle(): int
     {
 
         // ensure user flag is defined in kos config
@@ -45,6 +45,8 @@ class UserFlagSet extends Command
                     }
                 } else {
                     $this->error('No user found with email address '.$this->option('email'));
+
+                    return self::FAILURE;
                 }
             } else {                                        // all users
 
@@ -67,6 +69,10 @@ class UserFlagSet extends Command
             }
         } else {
             $this->error('Unknown user flag: '.$this->argument('flag'));
+
+            return self::FAILURE;
         }
+
+        return self::SUCCESS;
     }
 }
