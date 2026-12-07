@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Charts\LabActivityChart;
+use App\Models\Gatekeeper;
+use App\Models\User;
 use Carbon\Carbon;
 use Spatie\GoogleCalendar\Event;
 
@@ -11,13 +13,13 @@ class DashboardController extends Controller
     public function index()
     {
         // compile latest new members
-        $latest_members = \App\Models\User::where(['status' => 'active'])->orderby('date_admitted', 'desc')->orderby('first_preferred')->limit(5)->get();
+        $latest_members = User::where(['status' => 'active'])->orderby('date_admitted', 'desc')->orderby('first_preferred')->limit(5)->get();
 
         // compile latest applicants
-        $latest_applicants = \App\Models\User::where(['status' => 'applicant'])->orderby('date_applied', 'desc')->orderby('first_preferred')->limit(5)->get();
+        $latest_applicants = User::where(['status' => 'applicant'])->orderby('date_applied', 'desc')->orderby('first_preferred')->limit(5)->get();
 
         // get active gatekeepers that user is authorized for
-        $gatekeepers = \App\Models\Gatekeeper::where(['status' => 'enabled', 'type' => 'lockout'])->orderby('name')->get();
+        $gatekeepers = Gatekeeper::where(['status' => 'enabled', 'type' => 'lockout'])->orderby('name')->get();
 
         /* EVENTS CALENDAR */
         $events = config('app.env') === 'production'
