@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Authentication;
 use App\Models\Authorization;
 use App\Models\Gatekeeper;
 use App\Models\GatekeeperStatus;
@@ -28,9 +27,10 @@ class GatekeepersController extends Controller
     public function index()
     {
         if (\Gate::allows('manage-gatekeepers')) {
-            $gatekeepers = Gatekeeper::orderby('name')->get();
+            // disabled gatekeepers are listed separately, below the ones in use
+            [$gatekeepers, $disabled] = Gatekeeper::orderby('name')->get()->partition(fn ($gatekeeper) => $gatekeeper->status == 'enabled');
 
-            return view('gatekeeper.index', compact('gatekeepers'));
+            return view('gatekeeper.index', compact('gatekeepers', 'disabled'));
         } else {
             $message = 'You do not have access to that resource.';
 
@@ -194,7 +194,9 @@ class GatekeepersController extends Controller
                 $shared_auth = $gatekeeper->shared_auth;
             }
 
-            return view('gatekeeper.edit', compact('gatekeeper', 'user_ids', 'teams', 'selected_team', 'shared_auth', 'gatekeepers'));
+            $has_swipe_history = $gatekeeper->authentications()->exists();
+
+            return view('gatekeeper.edit', compact('gatekeeper', 'user_ids', 'teams', 'selected_team', 'shared_auth', 'gatekeepers', 'has_swipe_history'));
         } else {
             $message = 'You do not have access to that resource.';
 
@@ -267,25 +269,29 @@ class GatekeepersController extends Controller
         if (\Gate::allows('manage-gatekeepers')) {
             $gatekeeper = Gatekeeper::findOrFail($id);
 
+            // the swipe history is the record of who used the tool, so a gatekeeper that has any
+            // is disabled rather than deleted
+            if ($gatekeeper->authentications()->exists()) {
+                return redirect('/gatekeepers/'.$gatekeeper->id.'/edit')->with('error', "This gatekeeper has swipe history and can't be deleted. Disable it instead.");
+            }
+
             request()->validate([
                 'confirm' => 'required',
             ]);
 
-            $gatekeeper->delete();
+            // one record at a time, so each removal is written to the audit log; all or nothing
+            DB::transaction(function () use ($gatekeeper) {
+                // its authorizations and gatekeeper-specific team assignments (eg trainers, maintainers)
+                Authorization::where('gatekeeper_id', $gatekeeper->id)->get()->each->delete();
+                TeamAssignment::where('gatekeeper_id', $gatekeeper->id)->get()->each->delete();
 
-            // remove all authorizations for this gatekeeper as well
-            $result = Authorization::where('gatekeeper_id', $id)->delete();
+                // current status info (not audited: it is overwritten on every sync)
+                GatekeeperStatus::where('gatekeeper_id', $gatekeeper->id)->delete();
 
-            // remove all authentication history
-            $result = Authentication::where('gatekeeper_id', $id)->delete();
+                $gatekeeper->delete();
+            });
 
-            // remove any gatekeeper-specific team assignments (eg trainers, maintainers)
-            $result = TeamAssignment::where('gatekeeper_id', $id)->delete();
-
-            // remove current status info
-            $result = GatekeeperStatus::where('gatekeeper_id', $id)->delete();
-
-            $message = 'Gatekeeper and related history deleted successfully.';
+            $message = 'Gatekeeper deleted successfully.';
 
             return redirect('/gatekeepers')->with('success', $message);
         } else {

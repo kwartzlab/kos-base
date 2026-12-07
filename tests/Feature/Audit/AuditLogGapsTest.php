@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Audit;
 
+use App\Models\Authentication;
 use App\Models\Authorization;
 use App\Models\Gatekeeper;
 use App\Models\Role;
+use App\Models\TeamAssignment;
 use App\Models\User;
 use App\Models\UserRole;
 use App\Models\UserStatus;
@@ -68,9 +70,74 @@ final class AuditLogGapsTest extends TestCase
         $this->assertSame(1, Authorization::query()->where('gatekeeper_id', $tool->id)->count());
     }
 
+    /**
+     * A gatekeeper's swipe history is the record of who used it, so one that has any can only be
+     * disabled.
+     *
+     * Expects: the delete is refused with a message saying to disable it, and the gatekeeper,
+     * its history and its authorizations are all still there. The edit page offers no delete
+     * button, only the explanation.
+     */
+    public function test_a_gatekeeper_with_swipe_history_cannot_be_deleted(): void
+    {
+        $admin = $this->superuser();
+        $tool = $this->tool();
+        $member = $this->member();
+        Authorization::query()->create(['user_id' => $member->id, 'gatekeeper_id' => $tool->id]);
+        Authentication::query()->forceCreate(['gatekeeper_id' => $tool->id, 'rfid' => 'fob', 'result' => 'allow', 'user_id' => $member->id]);
+
+        $this->actingAs($admin)->delete("/gatekeepers/{$tool->id}", ['confirm' => 'on'])
+            ->assertRedirect("/gatekeepers/{$tool->id}/edit")
+            ->assertSessionHas('error', "This gatekeeper has swipe history and can't be deleted. Disable it instead.");
+
+        $this->assertNotNull($tool->fresh());
+        $this->assertSame(1, Authentication::query()->where('gatekeeper_id', $tool->id)->count());
+        $this->assertSame(1, Authorization::query()->where('gatekeeper_id', $tool->id)->count());
+        $this->actingAs($admin)->get("/gatekeepers/{$tool->id}/edit")->assertOk()
+            ->assertSee('has swipe history and can')->assertDontSee('Delete Permanently');
+    }
+
+    /**
+     * A gatekeeper that never had a swipe, such as one created by mistake, can still be deleted.
+     *
+     * Expects: the gatekeeper, its authorizations and its trainer are gone, each with its own
+     * "deleted" audit entry.
+     */
+    public function test_deleting_a_gatekeeper_without_history_audits_everything_it_removes(): void
+    {
+        $admin = $this->superuser();
+        $tool = $this->tool();
+        $auth = Authorization::query()->create(['user_id' => $this->member()->id, 'gatekeeper_id' => $tool->id]);
+        $trainer = TeamAssignment::query()->create(['user_id' => $this->member()->id, 'team_id' => 0, 'team_role' => 'trainer', 'gatekeeper_id' => $tool->id, 'status' => 'active']);
+        $this->actingAs($admin)->get("/gatekeepers/{$tool->id}/edit")->assertSee('Delete Permanently');
+
+        $this->actingAs($admin)->delete("/gatekeepers/{$tool->id}", ['confirm' => 'on'])->assertRedirect('/gatekeepers');
+
+        $this->assertNull($tool->fresh());
+        $this->assertTrue($this->deletedAudit(Gatekeeper::class, $tool->id)->exists(), 'gatekeeper');
+        $this->assertTrue($this->deletedAudit(Authorization::class, $auth->id)->exists(), 'authorization');
+        $this->assertTrue($this->deletedAudit(TeamAssignment::class, $trainer->id)->exists(), 'trainer');
+    }
+
+    /**
+     * The gatekeeper admin list shows the ones in use; disabled ones sit in a collapsed section
+     * below, where they can still be found and enabled again.
+     *
+     * Expects: the enabled gatekeeper is in the main table, the disabled one only in the
+     * "Disabled (1)" section after it.
+     */
+    public function test_disabled_gatekeepers_are_listed_separately(): void
+    {
+        $this->tool(['name' => 'Bandsaw']);
+        $this->tool(['name' => 'Old Test Rig', 'status' => 'disabled']);
+
+        $this->actingAs($this->superuser())->get('/gatekeepers')->assertOk()
+            ->assertSeeInOrder(['Bandsaw', 'Disabled (1)', 'Old Test Rig']);
+    }
+
     private function tool(array $attributes = []): Gatekeeper
     {
-        return Gatekeeper::factory()->create(['name' => 'Tool '.uniqid(), 'type' => 'lockout'] + $attributes);
+        return Gatekeeper::factory()->create($attributes + ['name' => 'Tool '.uniqid(), 'type' => 'lockout']);
     }
 
     private function deletedAudit(string $type, int $id)
