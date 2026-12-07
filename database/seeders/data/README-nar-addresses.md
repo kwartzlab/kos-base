@@ -14,7 +14,8 @@ address data the seeders need: postal codes, towns and coordinates all come from
   summarised) from the original.
 - **Built by:** `python3 -I build-nar-addresses.py 202606.zip nar-addresses.tsv.gz` (about
   5 minutes, a few GB of memory). Statistics Canada blocks automated downloads, so the release zip
-  (1.7 GB) is downloaded by hand.
+  (1.7 GB) is downloaded by hand. No rebuild is planned: new streets add nothing for development
+  data. The script is kept as the record of how the extract was made.
 - **Size:** 2.1 MB compressed, 391,314 rows.
 
 ## What is in it
