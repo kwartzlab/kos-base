@@ -7,9 +7,12 @@ use App\Models\Model;
 use App\Services\Slack\KosBot;
 use App\Services\Slack\Slack;
 use GuzzleHttp\Client;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use JeroenNoten\LaravelAdminLte\Events\BuildingMenu;
 
@@ -35,6 +38,12 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(KosBot::class, function () {
             return new KosBot(app(Slack::class));
+        });
+
+        // The API allows 60 requests a minute per token user, or per IP address
+        // (bootstrap/app.php applies it with throttleApi()).
+        RateLimiter::for('api', function (Request $request) {
+            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
         $this->bootAuth();
