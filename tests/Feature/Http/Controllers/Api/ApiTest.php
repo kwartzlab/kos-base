@@ -134,6 +134,24 @@ final class ApiTest extends TestCase
     }
 
     /**
+     * The API allows 60 requests a minute from one caller (AppServiceProvider defines the limit;
+     * bootstrap/app.php applies it to every API route).
+     *
+     * Why: the limit was defined in RouteServiceProvider, which was removed; without a
+     * definition the API's rate limiting would break.
+     *
+     * Expects: 60 requests succeed and the 61st gets 429 Too Many Requests.
+     */
+    public function test_the_api_allows_sixty_requests_a_minute(): void
+    {
+        for ($i = 0; $i < 60; $i++) {
+            $this->get('/api/public-info')->assertOk();
+        }
+
+        $this->get('/api/public-info')->assertStatus(429);
+    }
+
+    /**
      * last_used_at (shown by api-token:list) tells admins whether a token is still in use before
      * they revoke it.
      *
