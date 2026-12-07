@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Models\UserRole;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class RoleController extends Controller
@@ -89,21 +88,11 @@ class RoleController extends Controller
     }
 
     /**
-     * Display the specified resource.
-     *
-     * @return Response
-     */
-    public function show($id)
-    {
-        //
-    }
-
-    /**
      * Show the form for editing the specified resource.
      */
     public function edit($id): View
     {
-        $role = Role::find($id);
+        $role = Role::findOrFail($id);
 
         $acl_permissions = $role->permissions()->get()->toArray();
 
@@ -140,12 +129,12 @@ class RoleController extends Controller
      */
     public function update(Request $request, $id): RedirectResponse
     {
+        // load existing record and update
+        $acl_role = Role::findOrFail($id);
+
         $request->validate([
             'name' => 'required',
         ]);
-
-        // load existing record and update
-        $acl_role = Role::find($id);
 
         $acl_role->name = $request->input('name');
         $acl_role->description = $request->input('description');
@@ -187,6 +176,8 @@ class RoleController extends Controller
      */
     public function destroy($id): RedirectResponse
     {
+        $role = Role::findOrFail($id);
+
         request()->validate([
             'confirm' => 'required',
         ]);
@@ -197,8 +188,6 @@ class RoleController extends Controller
 
             return redirect('/roles')->with('error', $message);
         }
-
-        $role = Role::find($id);
 
         // delete role permissions first
         $role->permissions()->delete();
@@ -213,6 +202,8 @@ class RoleController extends Controller
     // post new trainer to gatekeeper
     public function add_user($role_id): RedirectResponse
     {
+        Role::findOrFail($role_id);
+        request()->validate(['assign-user' => 'required|exists:users,id']);
 
         // make sure trainer isn't already in there
 
@@ -237,6 +228,9 @@ class RoleController extends Controller
     // delete trainer from gatekeeper
     public function remove_user($role_id, $user_id): RedirectResponse
     {
+        Role::findOrFail($role_id);
+        // one model, deleted on its own, so the removal is written to the audit log
+        $assigned_user = UserRole::where(['user_id' => $user_id, 'role_id' => $role_id])->firstOrFail();
 
         // ensure there is at least one superuser remaining
         if ($role_id == 1) {
@@ -248,7 +242,6 @@ class RoleController extends Controller
             }
         }
 
-        $assigned_user = UserRole::where(['user_id' => $user_id, 'role_id' => $role_id]);
         $assigned_user->delete();
 
         $message = 'User removed successfully.';

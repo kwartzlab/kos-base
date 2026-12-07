@@ -83,7 +83,7 @@ final class TrainingRequestTest extends TestCase
      * in the address to one that does not exist. No request may be created, because no trainer
      * could ever act on it.
      *
-     * Expects: a redirect to the training page with "Unknown Gatekeeper." for a disabled tool and
+     * Expects: a redirect to the training page with "Unknown Gatekeeper." for a disabled tool, 404
      * for an id that does not exist, and no request created.
      */
     public function test_training_cannot_be_requested_on_a_disabled_or_unknown_tool(): void
@@ -91,7 +91,7 @@ final class TrainingRequestTest extends TestCase
         $this->tool->update(['status' => 'disabled']);
 
         $this->actingAs($this->member)->get("/teams/training_request/{$this->tool->id}")->assertRedirect('/teams/training')->assertSessionHas('error', 'Unknown Gatekeeper.');
-        $this->actingAs($this->member)->get('/teams/training_request/999999')->assertRedirect('/teams/training');
+        $this->actingAs($this->member)->get('/teams/training_request/999999')->assertNotFound();
         $this->assertSame(0, TeamRequest::query()->count());
     }
 

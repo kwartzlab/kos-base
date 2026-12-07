@@ -30,10 +30,7 @@ class MembersController extends Controller
     // lists users with specific skill set
     public function skill($skill_id)
     {
-        $skill = UserSkill::find($skill_id);
-        if ($skill == null) {
-            return redirect('/members/')->with('info', 'Unknown Skill.');
-        }
+        $skill = UserSkill::findOrFail($skill_id);
 
         return view('members.skill', compact('skill'));
     }
@@ -73,7 +70,7 @@ class MembersController extends Controller
      */
     public function edit($id): View
     {
-        $user = User::find($id);
+        $user = User::findOrFail($id);
 
         if ($id == \Auth::user()->id) {
             $page_title = 'My Profile';
@@ -146,7 +143,7 @@ class MembersController extends Controller
      */
     public function update(Request $request, $id): RedirectResponse
     {
-        $user = User::find($id);
+        $user = User::findOrFail($id);
 
         $request->validate([
             'email' => 'required|unique:users,email,'.$user->id,

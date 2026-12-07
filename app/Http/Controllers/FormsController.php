@@ -181,7 +181,7 @@ class FormsController extends Controller
 
             $message = 'Form created successfully.';
 
-            return redirect('/forms/'.$form->id.'/edit')->with('success', $message);
+            return redirect('/forms/'.$form->id)->with('success', $message);
         } else {
             $message = 'You do not have access to that resource.';
 
@@ -196,7 +196,7 @@ class FormsController extends Controller
      */
     public function show($id)
     {
-        $form = Form::find($id);
+        $form = Form::findOrFail($id);
         \Session::flash('skip_individual_errors', 1);
 
         if ($form != null) {
@@ -282,7 +282,7 @@ class FormsController extends Controller
         // clean up last photo upload filename (dont need it at this point)
         session(['last_image_upload' => null]);
 
-        $form = Form::find($request->input('form_id'));
+        $form = Form::findOrFail($request->input('form_id'));
 
         if ($form != null) {
             $form_fields = json_decode($form->fields);
@@ -559,7 +559,7 @@ class FormsController extends Controller
     // displays a form submission
     public function submission($id)
     {
-        $submission = FormSubmission::find($id);
+        $submission = FormSubmission::findOrFail($id);
         if ($submission != null) {
             if ($submission->canview()) {
                 $skip_fields = [];
@@ -573,6 +573,9 @@ class FormsController extends Controller
                 return view('forms.submission_full', compact('submission', 'skip_fields'));
             }
         }
+
+        // the submission exists, but this member may not see it
+        abort(403);
     }
 
     /**

@@ -516,12 +516,12 @@ final class AuthorizationFixesTest extends TestCase
     /**
      * A trainer asks to revoke an access record that does not exist.
      *
-     * Why: before the fix this crashed with a server error, because the permission check read
-     * from the missing record. The page expects a normal "error" answer it can show to the user.
+     * Why: before the security fix this crashed with a server error, because the permission check
+     * read from the missing record. Since #157 a missing record answers 404, as everywhere else.
      */
     public function test_revoking_an_unknown_authorization_is_an_error_not_a_crash(): void
     {
-        $this->actingAs($this->trainer())->post('/gatekeepers/revoke/999999')->assertOk()->assertJson(['status' => 'error']);
+        $this->actingAs($this->trainer())->post('/gatekeepers/revoke/999999')->assertNotFound();
     }
 
     // ---- Problem 4: the membership application ------------------------------------------------

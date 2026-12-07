@@ -56,7 +56,7 @@ class TeamsController extends Controller
     // Team dashboard
     public function dashboard($team_id)
     {
-        $team = Team::find($team_id);
+        $team = Team::findOrFail($team_id);
 
         // ensure user is a member of team or a teams manager
         if (($team != null) && (($team->is_member()) || (\Auth::user()->can('manage-teams')))) {
@@ -67,6 +67,9 @@ class TeamsController extends Controller
 
             return view('teams.dashboard', compact('team', 'team_roles', 'team_members'));
         }
+
+        // not a member of the team, nor a teams manager
+        abort(403);
     }
 
     /**
@@ -87,6 +90,8 @@ class TeamsController extends Controller
      */
     public function training_request($gatekeeper)
     {
+        // an id that doesn't exist is "not found"; a disabled tool gets the message below
+        Gatekeeper::findOrFail($gatekeeper);
         $gatekeeper_requested = Gatekeeper::where(['status' => 'enabled', 'id' => $gatekeeper])->first();
         if (! $gatekeeper_requested == null) {
             $team = $gatekeeper_requested->team()->first();
@@ -137,7 +142,7 @@ class TeamsController extends Controller
 
     public function training_cancel($request_id): JsonResponse
     {
-        $training_request = TeamRequest::find($request_id);
+        $training_request = TeamRequest::findOrFail($request_id);
 
         // ensure it's the user's request (or is a trainer for the gatekeeper)
         if (($training_request != null) && (($training_request->user_id == \Auth::user()->id) || ($this->is_trainer_for_request($training_request)))) {
@@ -152,7 +157,7 @@ class TeamsController extends Controller
 
     public function training_pass($request_id): JsonResponse
     {
-        $training_request = TeamRequest::find($request_id);
+        $training_request = TeamRequest::findOrFail($request_id);
 
         // only an approved trainer for the gatekeeper may pass a request (never the requester themselves)
         if ($this->is_trainer_for_request($training_request)) {
@@ -178,7 +183,7 @@ class TeamsController extends Controller
 
     public function training_fail($request_id): JsonResponse
     {
-        $training_request = TeamRequest::find($request_id);
+        $training_request = TeamRequest::findOrFail($request_id);
 
         // only an approved trainer for the gatekeeper may fail a request
         if ($this->is_trainer_for_request($training_request)) {
@@ -193,7 +198,7 @@ class TeamsController extends Controller
 
     public function requests($team_id, $request_type)
     {
-        $team = Team::find($team_id);
+        $team = Team::findOrFail($team_id);
 
         if ($team != null) {
             if ($request_type == 'training') {
@@ -209,9 +214,11 @@ class TeamsController extends Controller
 
                     return redirect('/teams')->with('error', $message);
                 }
-            } elseif ($request_type == 'maintenance') {
             }
         }
+
+        // only training requests have a page (maintenance requests were never built)
+        abort(404);
     }
 
     /**
@@ -287,7 +294,7 @@ class TeamsController extends Controller
      */
     public function show($id)
     {
-        $team = Team::find($id);
+        $team = Team::findOrFail($id);
 
         if ($team != null) {
             $team_roles = config('kwartzlabos.team_roles');
@@ -303,7 +310,7 @@ class TeamsController extends Controller
      */
     public function edit($id)
     {
-        $team = Team::find($id);
+        $team = Team::findOrFail($id);
 
         if (! $this->can_edit_team($team)) {
             $message = 'You do not have access to that resource.';
@@ -342,7 +349,7 @@ class TeamsController extends Controller
     public function update(Request $request, $id): RedirectResponse
     {
         // load existing record
-        $team = Team::find($id);
+        $team = Team::findOrFail($id);
 
         if (! $this->can_edit_team($team)) {
             $message = 'You do not have access to that resource.';
@@ -407,7 +414,7 @@ class TeamsController extends Controller
     public function destroy($id): JsonResponse
     {
         if (\Gate::allows('manage-teams')) {
-            $team = Team::find($id);
+            $team = Team::findOrFail($id);
 
             // remove team ID from any associated gatekeepers
             $gatekeepers = $team->gatekeepers()->get();

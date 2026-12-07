@@ -30,7 +30,7 @@ class FormSubmission extends Model implements Auditable
             return true;
         } else {
             // any user can view an applicant form
-            if ($this->user()->get()->status == 'applicant') {
+            if ($this->user()->first()?->status == 'applicant') {
                 return true;
             }
 

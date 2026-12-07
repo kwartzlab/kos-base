@@ -13,7 +13,6 @@ use App\Traits\UserStatusTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -79,28 +78,11 @@ class UsersController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
-     *
-     * @return Response
-     */
-    public function store(Request $request) {}
-
-    /**
-     * Display the specified resource.
-     *
-     * @return Response
-     */
-    public function show($id)
-    {
-        //
-    }
-
-    /**
      * Show the form for editing the specified resource.
      */
     public function edit($id): View
     {
-        $user = User::find($id);
+        $user = User::findOrFail($id);
 
         // less messy to deal with an array than the direct config values
         $user_status = config('kwartzlabos.user_status');
@@ -131,19 +113,10 @@ class UsersController extends Controller
         return response()->json(['user_id' => 0]);
     }
 
-    public function do_stuff(Request $request, $id): JsonResponse
-    {
-        return response()->json(['status' => 'wheeeee']);
-    }
-
     // adds or modifies a user status update
     public function update_status(Request $request, $id): JsonResponse
     {
-        $user = User::find($id);
-
-        if ($user == null) {
-            abort(403);
-        }
+        $user = User::findOrFail($id);
 
         if ($request->isMethod('post')) {
             if (! $request->has('status_type')) {
@@ -255,6 +228,8 @@ class UsersController extends Controller
     public function update(Request $request, $id)
     {
         if (Gate::allows('manage-users')) {
+            $user = User::findOrFail($id);
+
             $request->validate([
                 'first_name' => 'required',
                 'last_name' => 'required',
@@ -268,8 +243,6 @@ class UsersController extends Controller
                 'postal' => 'required',
                 'password' => 'confirmed',
             ]);
-
-            $user = User::find($id);
 
             $user->first_name = $request->input('first_name');
             $user->last_name = $request->input('last_name');
@@ -306,6 +279,8 @@ class UsersController extends Controller
     public function destroy($id)
     {
         if (Gate::allows('manage-users')) {
+            $user = User::findOrFail($id);
+
             request()->validate([
                 'confirm' => 'required',
             ]);
@@ -315,8 +290,6 @@ class UsersController extends Controller
 
                 return redirect('/users')->with('error', $message);
             } else {
-                $user = User::find($id);
-
                 if ($user->status == 'applicant') {
 
                     // remove related form entries
@@ -341,12 +314,12 @@ class UsersController extends Controller
     public function toggle_flag($user_id, $flag): JsonResponse
     {
 
+        $user = User::findOrFail($user_id);
+
         // ensure specified flag exists
         if (! array_key_exists($flag, config('kwartzlabos.user_flags'))) {
-            return response()->json('invalid', 500);
+            abort(404);
         } else {
-            // get user
-            $user = User::find($user_id);
 
             // check specified flag and toggle it
             if ($user->flags->contains('flag', $flag)) {
@@ -360,39 +333,11 @@ class UsersController extends Controller
         }
     }
 
-    // get key add form
-    public function create_key($user_id)
-    {
-        $user = User::find($user_id);
-        if (count($user) != 0) {
-            $page_title = 'Adding key for '.$user->name;
-
-            return view('keys.create', compact('page_title', 'user'));
-        }
-    }
-
-    // post new key
-    public function store_key($user_id): RedirectResponse
-    {
-        $request->validate([
-            'rfid' => 'required',
-        ]);
-
-        $user = Key::create([
-            'user_id' => $user_id,
-            'rfid' => md5($request->input('rfid')),
-            'description' => $request->input('description'),
-        ]);
-
-        $message = 'Key added successfully.';
-
-        return redirect('/users/'.$user_id.'/edit')->with('success', $message);
-    }
-
     // delete single key
     public function destroy_key($user_id, $key_id): RedirectResponse
     {
-        $key = Key::find($key_id);
+        User::findOrFail($user_id);
+        $key = Key::where(['id' => $key_id, 'user_id' => $user_id])->firstOrFail();
         $key->delete();
 
         $message = 'Key deleted successfully.';
