@@ -1,5 +1,12 @@
 <?php
 
+use JeroenNoten\LaravelAdminLte\Menu\Filters\ActiveFilter;
+use JeroenNoten\LaravelAdminLte\Menu\Filters\ClassesFilter;
+use JeroenNoten\LaravelAdminLte\Menu\Filters\GateFilter;
+use JeroenNoten\LaravelAdminLte\Menu\Filters\HrefFilter;
+use JeroenNoten\LaravelAdminLte\Menu\Filters\LangFilter;
+use JeroenNoten\LaravelAdminLte\Menu\Filters\SearchFilter;
+
 return [
 
     /*
@@ -247,6 +254,14 @@ return [
             'can' => 'manage-reports',
 
         ],
+        // Developer tools.
+        ['header' => 'DEVELOPMENT', 'can' => 'dev-tools'],
+        [
+            'text' => 'Environment info',
+            'url' => '/devinfo',
+            'icon' => 'fas fa-info-circle fa-fw',
+            'can' => 'dev-tools',
+        ],
 
     ],
 
@@ -263,13 +278,13 @@ return [
     */
 
     'filters' => [
-        JeroenNoten\LaravelAdminLte\Menu\Filters\HrefFilter::class,
-        JeroenNoten\LaravelAdminLte\Menu\Filters\SearchFilter::class,
-        JeroenNoten\LaravelAdminLte\Menu\Filters\ActiveFilter::class,
+        HrefFilter::class,
+        SearchFilter::class,
+        ActiveFilter::class,
         // JeroenNoten\LaravelAdminLte\Menu\Filters\SubmenuFilter::class,
-        JeroenNoten\LaravelAdminLte\Menu\Filters\ClassesFilter::class,
-        JeroenNoten\LaravelAdminLte\Menu\Filters\GateFilter::class,
-        JeroenNoten\LaravelAdminLte\Menu\Filters\LangFilter::class,
+        ClassesFilter::class,
+        GateFilter::class,
+        LangFilter::class,
     ],
 
     /*

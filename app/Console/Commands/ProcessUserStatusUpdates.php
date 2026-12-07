@@ -2,26 +2,17 @@
 
 namespace App\Console\Commands;
 
+use App\Models\User;
 use App\Traits\UserStatusTrait;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Signature('process:userstatus')]
+#[Description('Processes status updates for all users')]
 class ProcessUserStatusUpdates extends Command
 {
     use UserStatusTrait;
-
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'process:userstatus';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Processes status updates for all users';
 
     /**
      * Create a new command instance.
@@ -35,15 +26,13 @@ class ProcessUserStatusUpdates extends Command
 
     /**
      * Execute the console command.
-     *
-     * @return mixed
      */
-    public function handle()
+    public function handle(): void
     {
         $this->info('['.date('Y-m-d G:i:s').'] Processing user status...');
 
         // grab all users and start processing statuses
-        $users = \App\Models\User::all();
+        $users = User::all();
 
         $bar = $this->output->createProgressBar(count($users));
 

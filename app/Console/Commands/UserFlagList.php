@@ -2,24 +2,15 @@
 
 namespace App\Console\Commands;
 
+use App\Models\User;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Signature('userflag:list {--email= : List flags for specific user by email address (if omitted, will list all users)}')]
+#[Description('Lists user flags for one or all users')]
 class UserFlagList extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'userflag:list {--email= : List flags for specific user by email address (if omitted, will list all users)}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Lists user flags for one or all users';
-
     /**
      * Create a new command instance.
      *
@@ -32,14 +23,12 @@ class UserFlagList extends Command
 
     /**
      * Execute the console command.
-     *
-     * @return mixed
      */
-    public function handle()
+    public function handle(): void
     {
         if ($this->option('email')) {                   // specific user
             // lookup email address
-            $user = \App\Models\User::where('email', $this->option('email'))->first();
+            $user = User::where('email', $this->option('email'))->first();
             if ($user != null) {
                 $flags = null;
                 foreach ($user->flags as $set_flag) {
@@ -58,7 +47,7 @@ class UserFlagList extends Command
             $this->info('Showing flags for all users...');
 
             // get all users
-            $users = \App\Models\User::orderby('first_name')->orderby('last_name')->get();
+            $users = User::orderby('first_name')->orderby('last_name')->get();
             foreach ($users as $user) {
                 $flags = null;
                 foreach ($user->flags as $set_flag) {
