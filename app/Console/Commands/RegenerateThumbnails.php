@@ -2,25 +2,18 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Gatekeeper;
+use App\Models\Team;
+use App\Models\User;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Image;
+use Intervention\Image\ImageManagerStatic as Image;
 
+#[Signature('generate:thumbnails {--type= : Image types to process (valid: all, users, teams, gatekeepers)}')]
+#[Description('Regenerates image thumbnails of database-linked photos')]
 class RegenerateThumbnails extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'generate:thumbnails {--type= : Image types to process (valid: all, users, teams, gatekeepers)}';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Regenerates image thumbnails of database-linked photos';
-
     /**
      * Create a new command instance.
      *
@@ -33,8 +26,6 @@ class RegenerateThumbnails extends Command
 
     /**
      * Execute the console command.
-     *
-     * @return mixed
      */
     public function handle()
     {
@@ -66,13 +57,13 @@ class RegenerateThumbnails extends Command
             // grab the records we want to process
             switch ($image_type) {
                 case 'users':
-                    $recs = \App\Models\User::where('photo', '!=', null)->get();
+                    $recs = User::where('photo', '!=', null)->get();
                     break;
                 case 'teams':
-                    $recs = \App\Models\Team::where('photo', '!=', null)->get();
+                    $recs = Team::where('photo', '!=', null)->get();
                     break;
                 case 'gatekeepers':
-                    $recs = \App\Models\Gatekeeper::where('photo', '!=', null)->get();
+                    $recs = Gatekeeper::where('photo', '!=', null)->get();
                     break;
             }
             $this->comment('Processing images for '.$image_type);

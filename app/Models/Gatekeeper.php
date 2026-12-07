@@ -3,16 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use OwenIt\Auditing\Contracts\Auditable;
 
 class Gatekeeper extends Model implements Auditable
 {
     use HasFactory;
     use \OwenIt\Auditing\Auditable;
-
-    protected $casts = [
-        'last_seen' => 'datetime',
-    ];
 
     /**
      * Attributes to exclude from the Audit.
@@ -23,13 +21,20 @@ class Gatekeeper extends Model implements Auditable
         'last_seen',
     ];
 
-    public function authentications()
+    protected function casts(): array
+    {
+        return [
+            'last_seen' => 'datetime',
+        ];
+    }
+
+    public function authentications(): HasMany
     {
         return $this->hasMany(Authentication::class);
     }
 
     // returns active trainers
-    public function trainers($with_status = null)
+    public function trainers($with_status = null): HasMany
     {
         if ($with_status == null) {
             return $this->hasMany(TeamAssignment::class)->where(['team_role' => 'trainer']);
@@ -39,7 +44,7 @@ class Gatekeeper extends Model implements Auditable
     }
 
     // returns active maintainers
-    public function maintainers($with_status = null)
+    public function maintainers($with_status = null): HasMany
     {
         if ($with_status == null) {
             return $this->hasMany(TeamAssignment::class)->where(['team_role' => 'maintainer']);
@@ -48,7 +53,7 @@ class Gatekeeper extends Model implements Auditable
         }
     }
 
-    public function current_status()
+    public function current_status(): HasOne
     {
         return $this->hasOne(GatekeeperStatus::class);
     }
@@ -98,7 +103,7 @@ class Gatekeeper extends Model implements Auditable
             $user_id = \Auth::user()->id;
         }
         if ($this->shared_auth > 0) {
-            $result = \App\Models\Authorization::where(['user_id' => $user_id, 'gatekeeper_id' => $this->shared_auth])->first();
+            $result = Authorization::where(['user_id' => $user_id, 'gatekeeper_id' => $this->shared_auth])->first();
         } else {
             $result = $this->hasOne(Authorization::class)->where(['user_id' => $user_id]);
         }
@@ -117,7 +122,7 @@ class Gatekeeper extends Model implements Auditable
             return null;
         }
 
-        $result = \App\Models\Gatekeeper::where('auth_key', $auth_key)->where('status', 'enabled')->get()->first();
+        $result = Gatekeeper::where('auth_key', $auth_key)->where('status', 'enabled')->get()->first();
 
         if (count($result) > 0) {
             return $result;
@@ -130,16 +135,16 @@ class Gatekeeper extends Model implements Auditable
     public function count_authorizations()
     {
         if ($this->shared_auth != 0) {
-            $result = \App\Models\Authorization::where('gatekeeper_id', $this->shared_auth)->count();
+            $result = Authorization::where('gatekeeper_id', $this->shared_auth)->count();
         } else {
-            $result = \App\Models\Authorization::where('gatekeeper_id', $this->id)->count();
+            $result = Authorization::where('gatekeeper_id', $this->id)->count();
         }
 
         return $result;
     }
 
     // returns all authorizations for gatekeeper
-    public function authorizations()
+    public function authorizations(): HasMany
     {
         if ($this->shared_auth == 0) {
             return $this->hasMany(Authorization::class, 'gatekeeper_id', 'id');
@@ -149,7 +154,7 @@ class Gatekeeper extends Model implements Auditable
     }
 
     // returns team gatekeeper belongs to (if any)
-    public function team()
+    public function team(): HasOne
     {
         return $this->hasOne(Team::class, 'id', 'team_id');
     }
@@ -159,7 +164,7 @@ class Gatekeeper extends Model implements Auditable
     {
 
         // get any non-cancelled records
-        $result = \App\Models\TeamRequest::whereNotIn('status', ['cancelled', 'failed'])->where(['gatekeeper_id' => $this->id, 'user_id' => \Auth::user()->id])->count();
+        $result = TeamRequest::whereNotIn('status', ['cancelled', 'failed'])->where(['gatekeeper_id' => $this->id, 'user_id' => \Auth::user()->id])->count();
         if ($result == 0) {
             return false;
         } else {
@@ -168,7 +173,7 @@ class Gatekeeper extends Model implements Auditable
     }
 
     // returns requests of a specific type (or all)
-    public function training_requests()
+    public function training_requests(): HasMany
     {
         return $this->hasMany(TeamRequest::class, 'gatekeeper_id', 'id');
     }

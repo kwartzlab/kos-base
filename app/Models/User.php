@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\AuditRedacted;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,28 +14,13 @@ use Illuminate\Support\Facades\DB;
 use OwenIt\Auditing\Auditable as AuditableTrait;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 
+#[Fillable('first_name', 'last_name', 'first_preferred', 'last_preferred', 'email', 'password', 'status', 'acl', 'member_id', 'phone', 'address', 'city', 'province', 'postal', 'photo', 'notes', 'pronouns', 'date_applied')]
+#[Hidden('password', 'remember_token')]
 class User extends Authenticatable implements AuditableContract
 {
     use AuditableTrait;
     use HasFactory;
     use Notifiable;
-
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array
-     */
-    protected $fillable = [
-        'first_name', 'last_name', 'first_preferred', 'last_preferred', 'email', 'password', 'status', 'acl', 'member_id', 'phone', 'address', 'city', 'province', 'postal', 'photo', 'notes', 'pronouns',
-    ];
-
-    protected $casts = [
-        'date_applied' => 'datetime',
-        'date_admitted' => 'datetime',
-        'date_hiatus_start' => 'datetime',
-        'date_hiatus_end' => 'datetime',
-        'date_withdrawn' => 'datetime',
-    ];
 
     /**
      * Attributes to exclude from the Audit.
@@ -44,56 +32,68 @@ class User extends Authenticatable implements AuditableContract
     ];
 
     /**
-     * The attributes that should be hidden for arrays.
+     * The audit log records that the password changed, never the hash: a log of hashes could be
+     * cracked offline, guess by guess.
      *
      * @var array
      */
-    protected $hidden = [
-        'password', 'remember_token',
+    protected $attributeModifiers = [
+        'password' => AuditRedacted::class,
     ];
 
-    public function keys()
+    protected function casts(): array
+    {
+        return [
+            'date_applied' => 'datetime',
+            'date_admitted' => 'datetime',
+            'date_hiatus_start' => 'datetime',
+            'date_hiatus_end' => 'datetime',
+            'date_withdrawn' => 'datetime',
+        ];
+    }
+
+    public function keys(): HasMany
     {
         return $this->hasMany(Key::class);
     }
 
-    public function authentications()
+    public function authentications(): HasMany
     {
         return $this->hasMany(Authentication::class);
     }
 
-    public function authorizations()
+    public function authorizations(): HasMany
     {
         return $this->hasMany(Authorization::class);
     }
 
-    public function socials()
+    public function socials(): HasMany
     {
         return $this->hasMany(UserSocial::class);
     }
 
-    public function skills()
+    public function skills(): HasMany
     {
         return $this->hasMany(UserSkill::class);
     }
 
-    public function certs()
+    public function certs(): HasMany
     {
         return $this->hasMany(UserCert::class);
     }
 
-    public function status_history()
+    public function status_history(): HasMany
     {
         return $this->hasMany(UserStatus::class)->orderby('created_at');
     }
 
-    public function flags()
+    public function flags(): HasMany
     {
         return $this->hasMany(UserFlag::class);
     }
 
     // returns first instance of status type
-    public function first_status($type = null)
+    public function first_status($type = null): HasMany
     {
         if ($type == null) {
             return $this->hasMany(UserStatus::class)->orderby('created_at')->limit(1);
@@ -103,7 +103,7 @@ class User extends Authenticatable implements AuditableContract
     }
 
     // returns last instance of status type
-    public function last_status($type = null)
+    public function last_status($type = null): HasMany
     {
         if ($type == null) {
             return $this->hasMany(UserStatus::class)->orderby('created_at', 'desc')->limit(1);
@@ -112,12 +112,12 @@ class User extends Authenticatable implements AuditableContract
         }
     }
 
-    public function current_status()
+    public function current_status(): HasMany
     {
         return $this->hasMany(UserStatus::class)->where('created_at', '<', date('Y-m-d H:i:s', strtotime('tomorrow midnight')))->orderby('created_at', 'desc')->limit(1);
     }
 
-    public function team_assignments($team_id = 'all')
+    public function team_assignments($team_id = 'all'): HasMany
     {
         if ($team_id == 'all') {
             return $this->hasMany(TeamAssignment::class);
@@ -127,13 +127,13 @@ class User extends Authenticatable implements AuditableContract
     }
 
     // returns user's membership application (if exists)
-    public function memberapp()
+    public function memberapp(): HasMany
     {
         return $this->hasMany(FormSubmission::class, 'user_id', 'id')->where('special_form', 'new_user_app');
     }
 
     // returns all forms the user has submitted (with optional special form filter)
-    public function submitted_forms($special_form = null)
+    public function submitted_forms($special_form = null): HasMany
     {
         if ($special_form != null) {
             return $this->hasMany(FormSubmission::class, 'submitted_by', 'id')->where('special_form', $special_form)->orderby('created_at');
@@ -163,7 +163,7 @@ class User extends Authenticatable implements AuditableContract
     // returns all trainer records for current user
     public function trainer_for()
     {
-        $result = \App\Models\Trainers::where('user_id', $this->id)->get();
+        $result = Trainers::where('user_id', $this->id)->get();
         if ($result->count() === 0) {
             return null;
         } else {
@@ -174,7 +174,7 @@ class User extends Authenticatable implements AuditableContract
     // returns true or false if user is authorized for specified gatekeeper
     public function is_authorized($gatekeeper_id)
     {
-        $result = \App\Models\Authorization::where('user_id', $this->id)->where('gatekeeper_id', $gatekeeper_id)->get();
+        $result = Authorization::where('user_id', $this->id)->where('gatekeeper_id', $gatekeeper_id)->get();
         if ($result->count() === 0) {
             return false;
         } else {
@@ -207,17 +207,17 @@ class User extends Authenticatable implements AuditableContract
     public function training_requests($status = 'all')
     {
         if ($status == 'all') {
-            return \App\Models\TeamRequest::where(['user_id' => \Auth::user()->id, 'request_type' => 'training'])->orderby('created_at', 'desc')->get();
+            return TeamRequest::where(['user_id' => \Auth::user()->id, 'request_type' => 'training'])->orderby('created_at', 'desc')->get();
         } elseif ($status == 'history') {
-            return \App\Models\TeamRequest::where('status', '!=', 'new')->where(['user_id' => \Auth::user()->id, 'request_type' => 'training'])->orderby('updated_at', 'desc')->get();
+            return TeamRequest::where('status', '!=', 'new')->where(['user_id' => \Auth::user()->id, 'request_type' => 'training'])->orderby('updated_at', 'desc')->get();
         } else {
-            return \App\Models\TeamRequest::where(['user_id' => \Auth::user()->id, 'request_type' => 'training', 'status' => $status])->orderby('created_at', 'desc')->get();
+            return TeamRequest::where(['user_id' => \Auth::user()->id, 'request_type' => 'training', 'status' => $status])->orderby('created_at', 'desc')->get();
         }
     }
 
     public function add_authorization($gatekeeper_id)
     {
-        \App\Models\Authorization::create([
+        Authorization::create([
             'user_id' => $this->id,
             'gatekeeper_id' => $gatekeeper_id,
         ]);
@@ -226,7 +226,7 @@ class User extends Authenticatable implements AuditableContract
     // clears specific authorization for a user
     public function delete_authorization($gatekeeper_id)
     {
-        $result = \App\Models\Authorization::where(['user_id', $this->id], ['gatekeeper_id', $gatekeeper_id])->delete();
+        $result = Authorization::where(['user_id', $this->id], ['gatekeeper_id', $gatekeeper_id])->delete();
 
         return true;
     }
@@ -234,7 +234,7 @@ class User extends Authenticatable implements AuditableContract
     // clears all authorizations for a user
     public function clear_authorizations()
     {
-        $result = \App\Models\Authorization::where('user_id', $this->id)->delete();
+        $result = Authorization::where('user_id', $this->id)->delete();
 
         return true;
     }
@@ -262,7 +262,7 @@ class User extends Authenticatable implements AuditableContract
     // is member a lead of specifed team?
     public function is_team_lead($team_id)
     {
-        $result = \App\Models\TeamAssignment::where(['user_id' => $this->id, 'team_id' => $team_id, 'team_role' => 'lead'])->get();
+        $result = TeamAssignment::where(['user_id' => $this->id, 'team_id' => $team_id, 'team_role' => 'lead'])->get();
         if (count($result) > 0) {
             return true;
         } else {
@@ -271,7 +271,7 @@ class User extends Authenticatable implements AuditableContract
     }
 
     // returns all teams the user is part of
-    public function teams()
+    public function teams(): BelongsToMany
     {
         return $this->belongsToMany(Team::class, 'team_assignments', 'user_id');
     }
@@ -289,10 +289,8 @@ class User extends Authenticatable implements AuditableContract
      * This method should have been a relationship THROUGH `user_roles` to the `roles` table.
      * The $relational parameter has been introduced to switch between the old relationship, and the correct one.
      * TODO: refactor all instances of the old relationship, then remove the switch and only return the belongsToMany
-     *
-     * @return HasMany|BelongsToMany
      */
-    public function roles($relational = false)
+    public function roles($relational = false): HasMany|BelongsToMany
     {
         if ($relational) {
             return $this->belongsToMany(Role::class, 'user_roles');
@@ -304,7 +302,7 @@ class User extends Authenticatable implements AuditableContract
     // check user roles to verify permissions
     public function is_allowed($object, $operation)
     {
-        return Db::table('role_permissions')
+        return DB::table('role_permissions')
             ->where('object', $object)
             ->where('operation', $operation)
             ->join('user_roles', 'user_roles.role_id', '=', 'role_permissions.role_id')

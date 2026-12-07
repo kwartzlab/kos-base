@@ -2,25 +2,17 @@
 
 namespace App\Console\Commands;
 
+use App\Mail\RecentMembers;
+use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Signature('generate:recentmembersemail')]
+#[Description('Generates an emailed report of active members with 3 or more key events in the past month')]
 class SendActiveMembersEmail extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'generate:recentmembersemail';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Generates an emailed report of active members with 3 or more key events in the past month';
-
     /**
      * Create a new command instance.
      *
@@ -33,18 +25,16 @@ class SendActiveMembersEmail extends Command
 
     /**
      * Execute the console command.
-     *
-     * @return mixed
      */
     public function handle()
     {
         $this->info('Generating list of active members...');
 
         // get all active users
-        $users = \App\Models\User::where('status', 'active')->orderby('first_preferred')->orderby('last_preferred')->get();
+        $users = User::where('status', 'active')->orderby('first_preferred')->orderby('last_preferred')->get();
 
         // find authentications from the past month, if more than 3 add them to the list
-        $email_data['member_list'] = \App\Models\User::where('status', 'active')
+        $email_data['member_list'] = User::where('status', 'active')
             ->whereHas('authentications', function ($query) {
                 $query->whereRelation('gatekeeper', 'type', 'doorway')
                     ->where('lock_in', '>=', Carbon::now()->subMonth()->toDateTimeString());
@@ -56,11 +46,11 @@ class SendActiveMembersEmail extends Command
                 return $member->get_name();
             });
 
-        $date = \Carbon\Carbon::now();
+        $date = Carbon::now();
         $email_data['month_reported'] = $date->subMonth()->format('F Y');
 
         // send email
-        \Mail::send(new \App\Mail\RecentMembers($email_data));
+        \Mail::send(new RecentMembers($email_data));
 
         $this->info('Email sent.');
     }
