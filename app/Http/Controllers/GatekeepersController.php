@@ -15,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class GatekeepersController extends Controller
@@ -573,11 +574,14 @@ class GatekeepersController extends Controller
         return response()->json(['status' => 'error']);
     }
 
-    // de-authroizaes all users from a gatekeeper
+    // removes every member's authorization on a gatekeeper, one at a time so each removal is
+    // written to the audit log, and all or none of them
     public function revoke_all_auth($gatekeeper_id): RedirectResponse
     {
         Gatekeeper::findOrFail($gatekeeper_id);
-        Authorization::where('gatekeeper_id', $gatekeeper_id)->delete();
+        DB::transaction(function () use ($gatekeeper_id) {
+            Authorization::where('gatekeeper_id', $gatekeeper_id)->get()->each->delete();
+        });
 
         return redirect('/gatekeepers/'.$gatekeeper_id.'/dashboard');
     }

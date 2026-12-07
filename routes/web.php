@@ -47,7 +47,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/gatekeepers/assignments/{request_action}/{request_id?}', [GatekeepersController::class, 'assignments']);
     Route::get('/gatekeepers/{id}/dashboard', [GatekeepersController::class, 'dashboard']);
     Route::post('/gatekeepers/revoke/{auth_id}', [GatekeepersController::class, 'revoke_auth']);
-    Route::get('/gatekeepers/{id}/revoke_all_auth', [GatekeepersController::class, 'revoke_all_auth'])->middleware(['auth', 'can:manage-gatekeepers']);
+    Route::post('/gatekeepers/{id}/revoke_all_auth', [GatekeepersController::class, 'revoke_all_auth'])->middleware(['auth', 'can:manage-gatekeepers']);
     Route::post('/gatekeepers/authorize', [GatekeepersController::class, 'grant_auth']);
 });
 

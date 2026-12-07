@@ -429,7 +429,10 @@
          </div>
          <div class="modal-footer">
             <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
-            <a href="/gatekeepers/{{ $gatekeeper->id }}/revoke_all_auth" class="btn btn-danger">Revoke</a>
+            <form method="POST" action="/gatekeepers/{{ $gatekeeper->id }}/revoke_all_auth" class="d-inline">
+               @csrf
+               <button type="submit" class="btn btn-danger">Revoke</button>
+            </form>
          </div>
       </div>
    </div>
