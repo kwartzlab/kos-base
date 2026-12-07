@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Gatekeeper;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\Images;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -12,8 +13,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Intervention\Image\Exception\NotReadableException;
-use Intervention\Image\ImageManagerStatic as Image;
+use Intervention\Image\Exceptions\ImageException;
 
 class ImageController extends Controller
 {
@@ -109,16 +109,16 @@ class ImageController extends Controller
         // save file
         file_put_contents($path_filename, $data);
 
-        // save jpg version of original and generate additional thumbnail sizes
-        $img = Image::make($path_filename);
-        $img->orientate();
-        $img->save($path.$image_name.'.jpeg');
+        // save jpg version of original and generate additional thumbnail sizes (reading turns the
+        // photo the right way up)
+        $img = Images::read($path_filename);
+        $img->save($path.$image_name.'.jpeg', quality: Images::JPEG_QUALITY);
         $img->resize(512, 512);
-        $img->save($path.$image_name.'-512px.jpeg');
+        $img->save($path.$image_name.'-512px.jpeg', quality: Images::JPEG_QUALITY);
         $img->resize(256, 256);
-        $img->save($path.$image_name.'-256px.jpeg');
+        $img->save($path.$image_name.'-256px.jpeg', quality: Images::JPEG_QUALITY);
         $img->resize(128, 128);
-        $img->save($path.$image_name.'-128px.jpeg');
+        $img->save($path.$image_name.'-128px.jpeg', quality: Images::JPEG_QUALITY);
 
         // update database with photo filename as needed
         if ($rec != null) {
@@ -150,11 +150,11 @@ class ImageController extends Controller
 
         try {
             if ($data !== false && $data !== '') {
-                Image::make($data);
+                Images::readBinary($data);
 
                 return $data;
             }
-        } catch (NotReadableException) {
+        } catch (ImageException) {
             // not an image; refused below
         }
 
