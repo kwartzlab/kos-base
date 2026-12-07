@@ -2,8 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Role;
+use App\Models\User;
+use App\Models\UserRole;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class RoleController extends Controller
@@ -13,7 +17,7 @@ class RoleController extends Controller
      */
     public function index(): View
     {
-        $roles = \App\Models\Role::orderby('name')->get();
+        $roles = Role::orderby('name')->get();
 
         return view('roles.index', compact('roles'));
     }
@@ -52,7 +56,7 @@ class RoleController extends Controller
         ]);
 
         // save User Role
-        $acl_role = \App\Models\Role::create([
+        $acl_role = Role::create([
             'name' => $request->input('name'),
             'description' => $request->input('description'),
         ]);
@@ -87,7 +91,7 @@ class RoleController extends Controller
     /**
      * Display the specified resource.
      *
-     * @return \Illuminate\Http\Response
+     * @return Response
      */
     public function show($id)
     {
@@ -99,7 +103,7 @@ class RoleController extends Controller
      */
     public function edit($id): View
     {
-        $role = \App\Models\Role::find($id);
+        $role = Role::find($id);
 
         $acl_permissions = $role->permissions()->get()->toArray();
 
@@ -111,7 +115,7 @@ class RoleController extends Controller
 
         // Get users list unassigned to this role
         $user_list = [];
-        foreach (\App\Models\User::where('status', 'active')->orderby('first_preferred')->get() as $user) {
+        foreach (User::where('status', 'active')->orderby('first_preferred')->get() as $user) {
             if ($user->has_role($id) === false) {
                 $user_list[$user->id] = $user->get_name();
             }
@@ -119,8 +123,8 @@ class RoleController extends Controller
 
         // grab existing users assigned to this role
         $assigned_list = [];
-        foreach (\App\Models\UserRole::where('role_id', $role->id)->get() as $assigned_user_role) {
-            $assigned_user = \App\Models\User::find($assigned_user_role['user_id']);
+        foreach (UserRole::where('role_id', $role->id)->get() as $assigned_user_role) {
+            $assigned_user = User::find($assigned_user_role['user_id']);
             $assigned_list[] = [
                 'name' => $assigned_user->get_name(),
                 'id' => $assigned_user->id,
@@ -141,7 +145,7 @@ class RoleController extends Controller
         ]);
 
         // load existing record and update
-        $acl_role = \App\Models\Role::find($id);
+        $acl_role = Role::find($id);
 
         $acl_role->name = $request->input('name');
         $acl_role->description = $request->input('description');
@@ -194,7 +198,7 @@ class RoleController extends Controller
             return redirect('/roles')->with('error', $message);
         }
 
-        $role = \App\Models\Role::find($id);
+        $role = Role::find($id);
 
         // delete role permissions first
         $role->permissions()->delete();
@@ -212,14 +216,14 @@ class RoleController extends Controller
 
         // make sure trainer isn't already in there
 
-        $assigned_user = \App\Models\UserRole::where(['role_id' => $role_id, 'user_id' => request('assign-user')])->get();
+        $assigned_user = UserRole::where(['role_id' => $role_id, 'user_id' => request('assign-user')])->get();
 
         if (count($assigned_user) > 0) {
             $message = 'User is already assigned to this role.';
 
             return redirect('/roles/'.$role_id.'/edit')->with('info', $message);
         } else {
-            $assigned_user = \App\Models\UserRole::create([
+            $assigned_user = UserRole::create([
                 'user_id' => request('assign-user'),
                 'role_id' => $role_id,
             ]);
@@ -236,7 +240,7 @@ class RoleController extends Controller
 
         // ensure there is at least one superuser remaining
         if ($role_id == 1) {
-            $role = \App\Models\Role::find(1);
+            $role = Role::find(1);
             if (count($role->users()->get()) < 2) {
                 $message = 'Need to have at least one Superuser.';
 
@@ -244,7 +248,7 @@ class RoleController extends Controller
             }
         }
 
-        $assigned_user = \App\Models\UserRole::where(['user_id' => $user_id, 'role_id' => $role_id]);
+        $assigned_user = UserRole::where(['user_id' => $user_id, 'role_id' => $role_id]);
         $assigned_user->delete();
 
         $message = 'User removed successfully.';

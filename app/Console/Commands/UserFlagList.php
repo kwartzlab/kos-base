@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\User;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -27,7 +28,7 @@ class UserFlagList extends Command
     {
         if ($this->option('email')) {                   // specific user
             // lookup email address
-            $user = \App\Models\User::where('email', $this->option('email'))->first();
+            $user = User::where('email', $this->option('email'))->first();
             if ($user != null) {
                 $flags = null;
                 foreach ($user->flags as $set_flag) {
@@ -46,7 +47,7 @@ class UserFlagList extends Command
             $this->info('Showing flags for all users...');
 
             // get all users
-            $users = \App\Models\User::orderby('first_name')->orderby('last_name')->get();
+            $users = User::orderby('first_name')->orderby('last_name')->get();
             foreach ($users as $user) {
                 $flags = null;
                 foreach ($user->flags as $set_flag) {

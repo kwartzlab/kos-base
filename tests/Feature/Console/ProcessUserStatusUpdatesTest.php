@@ -4,6 +4,7 @@ namespace Tests\Feature\Console;
 
 use App\Models\User;
 use App\Models\UserStatus;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -197,7 +198,7 @@ final class ProcessUserStatusUpdatesTest extends TestCase
     }
 
     /**
-     * @param  array<int, array{0: string, 1: \Carbon\Carbon}>  $history  Status changes as [status, effective date].
+     * @param  array<int, array{0: string, 1: Carbon}>  $history  Status changes as [status, effective date].
      */
     private function userWithHistory(string $currentStatus, array $history): User
     {

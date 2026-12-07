@@ -152,7 +152,7 @@ class User extends Authenticatable implements AuditableContract
     // returns all trainer records for current user
     public function trainer_for()
     {
-        $result = \App\Models\Trainers::where('user_id', $this->id)->get();
+        $result = Trainers::where('user_id', $this->id)->get();
         if ($result->count() === 0) {
             return null;
         } else {
@@ -163,7 +163,7 @@ class User extends Authenticatable implements AuditableContract
     // returns true or false if user is authorized for specified gatekeeper
     public function is_authorized($gatekeeper_id)
     {
-        $result = \App\Models\Authorization::where('user_id', $this->id)->where('gatekeeper_id', $gatekeeper_id)->get();
+        $result = Authorization::where('user_id', $this->id)->where('gatekeeper_id', $gatekeeper_id)->get();
         if ($result->count() === 0) {
             return false;
         } else {
@@ -196,17 +196,17 @@ class User extends Authenticatable implements AuditableContract
     public function training_requests($status = 'all')
     {
         if ($status == 'all') {
-            return \App\Models\TeamRequest::where(['user_id' => \Auth::user()->id, 'request_type' => 'training'])->orderby('created_at', 'desc')->get();
+            return TeamRequest::where(['user_id' => \Auth::user()->id, 'request_type' => 'training'])->orderby('created_at', 'desc')->get();
         } elseif ($status == 'history') {
-            return \App\Models\TeamRequest::where('status', '!=', 'new')->where(['user_id' => \Auth::user()->id, 'request_type' => 'training'])->orderby('updated_at', 'desc')->get();
+            return TeamRequest::where('status', '!=', 'new')->where(['user_id' => \Auth::user()->id, 'request_type' => 'training'])->orderby('updated_at', 'desc')->get();
         } else {
-            return \App\Models\TeamRequest::where(['user_id' => \Auth::user()->id, 'request_type' => 'training', 'status' => $status])->orderby('created_at', 'desc')->get();
+            return TeamRequest::where(['user_id' => \Auth::user()->id, 'request_type' => 'training', 'status' => $status])->orderby('created_at', 'desc')->get();
         }
     }
 
     public function add_authorization($gatekeeper_id)
     {
-        \App\Models\Authorization::create([
+        Authorization::create([
             'user_id' => $this->id,
             'gatekeeper_id' => $gatekeeper_id,
         ]);
@@ -215,7 +215,7 @@ class User extends Authenticatable implements AuditableContract
     // clears specific authorization for a user
     public function delete_authorization($gatekeeper_id)
     {
-        $result = \App\Models\Authorization::where(['user_id', $this->id], ['gatekeeper_id', $gatekeeper_id])->delete();
+        $result = Authorization::where(['user_id', $this->id], ['gatekeeper_id', $gatekeeper_id])->delete();
 
         return true;
     }
@@ -223,7 +223,7 @@ class User extends Authenticatable implements AuditableContract
     // clears all authorizations for a user
     public function clear_authorizations()
     {
-        $result = \App\Models\Authorization::where('user_id', $this->id)->delete();
+        $result = Authorization::where('user_id', $this->id)->delete();
 
         return true;
     }
@@ -251,7 +251,7 @@ class User extends Authenticatable implements AuditableContract
     // is member a lead of specifed team?
     public function is_team_lead($team_id)
     {
-        $result = \App\Models\TeamAssignment::where(['user_id' => $this->id, 'team_id' => $team_id, 'team_role' => 'lead'])->get();
+        $result = TeamAssignment::where(['user_id' => $this->id, 'team_id' => $team_id, 'team_role' => 'lead'])->get();
         if (count($result) > 0) {
             return true;
         } else {
@@ -291,7 +291,7 @@ class User extends Authenticatable implements AuditableContract
     // check user roles to verify permissions
     public function is_allowed($object, $operation)
     {
-        return Db::table('role_permissions')
+        return DB::table('role_permissions')
             ->where('object', $object)
             ->where('operation', $operation)
             ->join('user_roles', 'user_roles.role_id', '=', 'role_permissions.role_id')

@@ -24,7 +24,7 @@ class Authorization extends Model implements Auditable
     // returns the name of the gatekeeper this authorization is for
     public function name()
     {
-        $result = \App\Models\Gatekeeper::where('id', $this->gatekeeper_id)->get();
+        $result = Gatekeeper::where('id', $this->gatekeeper_id)->get();
 
         return $result->pluck('name');
     }

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\User;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -28,7 +29,7 @@ class GenerateMemberID extends Command
         $this->info('Generating membership IDs');
 
         // get all users
-        $users = \App\Models\User::where('date_admitted', '!=', null)->orderby('date_admitted')->orderby('first_preferred')->get();
+        $users = User::where('date_admitted', '!=', null)->orderby('date_admitted')->orderby('first_preferred')->get();
 
         $member_id = 1;
         foreach ($users as $user) {
