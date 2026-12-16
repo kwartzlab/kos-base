@@ -103,7 +103,7 @@
          @if (($user->id == \Auth::user()->id) || (Auth::user()->can('manage-users')))
             <div class="hovereffect">
                @if ($user->photo != NULL)
-                  <img class="profile-image img-responsive" style="" src="<?php echo '/storage/images/users/' . $user->photo ?>-512px.jpeg" onerror="this.onerror=null;this.src='{{ asset('img/no-user-photo.png') }}';">
+                  <img class="profile-image img-responsive" style="" src="/storage/images/users/{{ $user->photo }}-512px.jpeg" onerror="this.onerror=null;this.src='{{ asset('img/no-user-photo.png') }}';">
                @else
                   <img src="/img/no-user-photo.png" style="float:right; max-height:240px;" class="img-circle"/>
                @endif
@@ -113,7 +113,7 @@
             </div>
          @else
             @if ($user->photo != NULL)
-               <img class="profile-image img-responsive" style="" src="<?php echo '/storage/images/users/' . $user->photo ?>-512px.jpeg"  onerror="this.onerror=null;this.src='{{ asset('img/no-user-photo.png') }}';">
+               <img class="profile-image img-responsive" style="" src="/storage/images/users/{{ $user->photo }}-512px.jpeg"  onerror="this.onerror=null;this.src='{{ asset('img/no-user-photo.png') }}';">
             @else
                <img src="/img/no-user-photo.png" style="float:right; max-height:240px;" class="img-circle"/>
             @endif

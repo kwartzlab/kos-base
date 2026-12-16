@@ -331,7 +331,7 @@ class FormsController extends Controller
                         'city' => 'required',
                         'province' => 'required',
                         'postal' => 'required',
-                        'photo' => 'required',
+                        'photo' => ['required', 'string', 'regex:'.ImageController::PHOTO_NAME_PATTERN],
                     ]);
 
                     if ($user_id > 0) {
