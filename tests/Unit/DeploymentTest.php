@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -24,5 +25,27 @@ final class DeploymentTest extends TestCase
         $config = require config_path('app.php');
 
         $this->assertSame('KwartzlabOS', $config['name'] ?? null);
+    }
+
+    /**
+     * On Laravel 13, "artisan cache:clear" fails when the cache folder is missing, which stops
+     * deploy.sh before it migrates the database. Git does not keep empty folders, so each folder needs
+     * a .gitignore in it to exist on a fresh checkout.
+     *
+     * Expects: every storage folder the deploy steps use comes with the repository.
+     */
+    #[DataProvider('storageFolders')]
+    public function test_a_fresh_checkout_has_the_storage_folder(string $folder): void
+    {
+        $this->assertFileExists(storage_path("framework/{$folder}/.gitignore"));
+    }
+
+    public static function storageFolders(): array
+    {
+        return [
+            'cached values' => ['cache/data'],
+            'sessions' => ['sessions'],
+            'compiled views' => ['views'],
+        ];
     }
 }
