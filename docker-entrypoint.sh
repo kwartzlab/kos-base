@@ -15,6 +15,12 @@ sleep 1
 
 # Perform application first run initialization tasks
 
+# Remove Laravel's cached package and service lists. They are not in git, so
+# after switching branches they can name packages the branch no longer has
+# (such as the BeyondCode dump server, removed in Laravel 13), and every
+# artisan command then fails. Laravel rebuilds them on the next command.
+rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
+
 # Generate encryption keys
 php artisan key:generate
 

@@ -1,4 +1,4 @@
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
 # Install core packages.
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -yq \
