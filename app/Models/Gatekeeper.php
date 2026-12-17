@@ -103,7 +103,7 @@ class Gatekeeper extends Model implements Auditable
             $user_id = \Auth::user()->id;
         }
         if ($this->shared_auth > 0) {
-            $result = \App\Models\Authorization::where(['user_id' => $user_id, 'gatekeeper_id' => $this->shared_auth])->first();
+            $result = Authorization::where(['user_id' => $user_id, 'gatekeeper_id' => $this->shared_auth])->first();
         } else {
             $result = $this->hasOne(Authorization::class)->where(['user_id' => $user_id]);
         }
@@ -122,7 +122,7 @@ class Gatekeeper extends Model implements Auditable
             return null;
         }
 
-        $result = \App\Models\Gatekeeper::where('auth_key', $auth_key)->where('status', 'enabled')->get()->first();
+        $result = Gatekeeper::where('auth_key', $auth_key)->where('status', 'enabled')->get()->first();
 
         if (count($result) > 0) {
             return $result;
@@ -135,9 +135,9 @@ class Gatekeeper extends Model implements Auditable
     public function count_authorizations()
     {
         if ($this->shared_auth != 0) {
-            $result = \App\Models\Authorization::where('gatekeeper_id', $this->shared_auth)->count();
+            $result = Authorization::where('gatekeeper_id', $this->shared_auth)->count();
         } else {
-            $result = \App\Models\Authorization::where('gatekeeper_id', $this->id)->count();
+            $result = Authorization::where('gatekeeper_id', $this->id)->count();
         }
 
         return $result;
@@ -164,7 +164,7 @@ class Gatekeeper extends Model implements Auditable
     {
 
         // get any non-cancelled records
-        $result = \App\Models\TeamRequest::whereNotIn('status', ['cancelled', 'failed'])->where(['gatekeeper_id' => $this->id, 'user_id' => \Auth::user()->id])->count();
+        $result = TeamRequest::whereNotIn('status', ['cancelled', 'failed'])->where(['gatekeeper_id' => $this->id, 'user_id' => \Auth::user()->id])->count();
         if ($result == 0) {
             return false;
         } else {

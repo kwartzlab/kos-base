@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Model;
 use App\Services\Slack\KosBot;
 use App\Services\Slack\Slack;
 use GuzzleHttp\Client;
@@ -43,7 +44,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function bootAuth(): void
     {
-        Gate::policy(\App\Models\Model::class, 'App\Policies\ModelPolicy');
+        Gate::policy(Model::class, 'App\Policies\ModelPolicy');
 
         // if superuser, disregard all other gates
         Gate::before(function ($user, $ability) {

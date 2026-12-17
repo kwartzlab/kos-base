@@ -1,10 +1,17 @@
 <?php
 
+use App\Providers\AppServiceProvider;
+use App\Providers\ComposerServiceProvider;
+use App\Providers\RouteServiceProvider;
+use Laravel\Tinker\TinkerServiceProvider;
+use OwenIt\Auditing\AuditingServiceProvider;
+use Spatie\GoogleCalendar\GoogleCalendarServiceProvider;
+
 return [
-    App\Providers\AppServiceProvider::class,
-    App\Providers\ComposerServiceProvider::class,
-    App\Providers\RouteServiceProvider::class,
-    Laravel\Tinker\TinkerServiceProvider::class,
-    OwenIt\Auditing\AuditingServiceProvider::class,
-    Spatie\GoogleCalendar\GoogleCalendarServiceProvider::class,
+    AppServiceProvider::class,
+    ComposerServiceProvider::class,
+    RouteServiceProvider::class,
+    TinkerServiceProvider::class,
+    AuditingServiceProvider::class,
+    GoogleCalendarServiceProvider::class,
 ];

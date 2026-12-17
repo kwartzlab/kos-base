@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Mail\MemberApp;
+use App\Models\User;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -18,7 +20,7 @@ class ResendMembersApp extends Command
         if ($this->option('email')) {
 
             // retrieve user account
-            $user = \App\Models\User::where('email', $this->option('email'))->first();
+            $user = User::where('email', $this->option('email'))->first();
 
             if ($user == null) {
                 $this->error('No member found with that email address.');
@@ -45,10 +47,10 @@ class ResendMembersApp extends Command
             ];
 
             // send email to members (limited contact info)
-            \Mail::send(new \App\Mail\MemberApp($email_data, 'members'));
+            \Mail::send(new MemberApp($email_data, 'members'));
 
             // send email to admins (full contact info)
-            \Mail::send(new \App\Mail\MemberApp($email_data, 'admin'));
+            \Mail::send(new MemberApp($email_data, 'admin'));
 
             $this->info('Membership Application emails for '.$user->get_name().' sent.');
 

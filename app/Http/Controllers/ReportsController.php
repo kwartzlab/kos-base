@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Authentication;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -39,7 +41,7 @@ class ReportsController extends Controller
     public function member_status_report()
     {
         $report_name = 'Member Status';
-        $data = \App\Models\User::get();
+        $data = User::get();
         $fields = [
             ['name' => 'Name', 'callback' => function ($user) {
                 return $user->get_name();
@@ -70,7 +72,7 @@ class ReportsController extends Controller
             ]);
 
             $report_name = $report_name.' ('.$validated['fromDate'].' - '.$validated['toDate'].')';
-            $data = \App\Models\Authentication::where('lock_in', '>=', $validated['fromDate'])
+            $data = Authentication::where('lock_in', '>=', $validated['fromDate'])
                 ->where('lock_in', '<=', $validated['toDate'])
                 ->orderBy('lock_in', 'desc')
                 ->limit(5000) // an arbitrary limit above normal usage to reduce the risk of killing the database.
