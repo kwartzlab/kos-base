@@ -6,6 +6,7 @@ use App\Models\Gatekeeper;
 use App\Models\Role;
 use App\Models\RolePermission;
 use App\Models\Team;
+use App\Models\TeamRequest;
 use App\Models\User;
 use App\Models\UserRole;
 use App\Models\UserStatus;
@@ -30,6 +31,8 @@ use Tests\TestCase;
  *     addresses, and only for the people in the directory.
  *  5. Status order. When two status changes share an effective date, the one entered last counts.
  *  6. Host name. kOS answers only to its own host names, so links in emails always point to it.
+ *  7. Training requests. Members asking for and cancelling training is turned off until it is
+ *     finished; trainers still work through the requests already in the database.
  */
 final class LaunchFixesTest extends TestCase
 {
@@ -376,6 +379,38 @@ final class LaunchFixesTest extends TestCase
         $this->assertTrue($trusted('kos.lab'));
         $this->assertFalse($trusted('10.0.0.50'));
         $this->assertFalse($trusted('other.example.com'));
+    }
+
+    /*
+     * 7. Training requests
+     */
+
+    /**
+     * Expects: the member pages for asking for training are gone (404) and no request is made.
+     */
+    public function test_members_can_no_longer_ask_for_training(): void
+    {
+        $tool = $this->tool();
+
+        $this->actingAs($this->member())->get('/teams/training')->assertNotFound();
+        $this->actingAs($this->member())->get("/teams/training_request/{$tool->id}")->assertNotFound();
+
+        $this->assertSame(0, TeamRequest::query()->count());
+    }
+
+    /**
+     * Expects: a member can't cancel a request already in the database; it stays open for the
+     * trainers.
+     */
+    public function test_a_member_can_no_longer_cancel_their_own_request(): void
+    {
+        $member = $this->member();
+        $tool = $this->tool();
+        $request = TeamRequest::query()->create(['user_id' => $member->id, 'team_id' => $tool->team_id, 'gatekeeper_id' => $tool->id, 'request_type' => 'training', 'status' => 'new']);
+
+        $this->actingAs($member)->get("/teams/training_cancel/{$request->id}")->assertJson(['status' => 'error']);
+
+        $this->assertSame('new', $request->fresh()->status);
     }
 
     /**
