@@ -83,7 +83,10 @@
                         &nbsp;&nbsp;<a href="https://instagram.com/{{ $social->profile }}" title="Instagram"><i class="fab fa-instagram fa-2x circle-icon-64"></i></a>
                         @break
                      @case('facebook')
+                        {{-- the saved value is the whole address, so only a web address becomes a link --}}
+                        @if (preg_match('#^https?://#i', (string) $social->profile))
                         &nbsp;&nbsp;<a href="{{ $social->profile }}" title="Facebook"><i class="fab fa-facebook fa-2x circle-icon-64"></i></a>
+                        @endif
                         @break
                      @case('snapchat')
                         &nbsp;&nbsp;<a href="https://snapchat.com/add/{{ $social->profile }}" title="Snapchat"><i class="fab fa-snapchat fa-2x circle-icon-64"></i></a>

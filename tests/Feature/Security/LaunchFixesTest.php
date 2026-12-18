@@ -11,6 +11,7 @@ use App\Models\TeamRequest;
 use App\Models\User;
 use App\Models\UserFlag;
 use App\Models\UserRole;
+use App\Models\UserSocial;
 use App\Models\UserStatus;
 use App\Services\Slack\KosBot;
 use Database\Seeders\FormsTableSeeder;
@@ -42,6 +43,8 @@ use Tests\TestCase;
  *  8. Member numbers. A new applicant gets a member number nobody else has.
  *  9. Kiosk sign-in. A fob signs in at the kiosk only for an active member whose keys aren't
  *     disabled, and the kiosk limits how many fobs can be tried in a minute.
+ * 10. Text members type in is shown as text. A name on the kiosk and a Facebook link on a
+ *     profile can't carry a script.
  */
 final class LaunchFixesTest extends TestCase
 {
@@ -494,6 +497,42 @@ final class LaunchFixesTest extends TestCase
         }
 
         $this->post('/kiosk/authenticate', ['rfid' => 'guess-21'])->assertStatus(429);
+    }
+
+    /*
+     * 10. Text members type in is shown as text
+     */
+
+    /**
+     * Assigning a fob at the kiosk shows the member's name in large type. A name is whatever the
+     * person typed, so it must be shown as text.
+     *
+     * Expects: the name appears escaped, never as markup.
+     */
+    public function test_a_name_on_the_kiosk_is_shown_as_text(): void
+    {
+        $named = $this->member();
+        $named->update(['first_preferred' => '<b>Bold</b>']);
+
+        $this->actingAs($this->member([['keys', 'manage']]))->post('/kiosk/create_key', ['rfid' => 'new-fob', 'user_id' => $named->id])
+            ->assertOk()->assertSee('&lt;b&gt;Bold&lt;/b&gt;', false)->assertDontSee('<b>Bold</b>', false);
+    }
+
+    /**
+     * The Facebook link on a profile is the address the member saved. Only a web address
+     * (http or https) becomes a link; anything else, such as a javascript: address, is not shown.
+     *
+     * Expects: a javascript: address doesn't appear on the profile; an https address does.
+     */
+    public function test_a_facebook_link_on_a_profile_must_be_a_web_address(): void
+    {
+        $member = $this->member();
+        UserSocial::query()->forceCreate(['user_id' => $member->id, 'service' => 'facebook', 'profile' => 'javascript:alert(1)']);
+        $other = $this->member();
+        UserSocial::query()->forceCreate(['user_id' => $other->id, 'service' => 'facebook', 'profile' => 'https://facebook.com/someone']);
+
+        $this->actingAs($this->member())->get("/members/{$member->id}/profile")->assertOk()->assertDontSee('javascript:alert(1)', false);
+        $this->actingAs($this->member())->get("/members/{$other->id}/profile")->assertOk()->assertSee('href="https://facebook.com/someone"', false);
     }
 
     /**
