@@ -248,7 +248,7 @@ class FormsController extends Controller
     }
 
     // statuses whose record a returning applicant may re-use
-    private const RETURNING_APPLICANT_STATUSES = [
+    public const RETURNING_APPLICANT_STATUSES = [
         UserStatus::STATUS_INACTIVE,
         UserStatus::STATUS_INACTIVE_ABANDONED,
         UserStatus::STATUS_APPLICANT_ABANDONED,

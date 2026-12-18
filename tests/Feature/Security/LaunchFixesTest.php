@@ -21,6 +21,8 @@ use Tests\TestCase;
  *     to a role or changes a role they hold.
  *  2. Password reset. The reset page gives the same answer whether or not an email address has
  *     an account.
+ *  3. Email lookup. While the membership application is filled in, kOS says only whether an
+ *     email or name is already in use, and which record a returning former member re-uses.
  */
 final class LaunchFixesTest extends TestCase
 {
@@ -156,6 +158,68 @@ final class LaunchFixesTest extends TestCase
         $this->assertSame($known->getSession()->get('status'), $unknown->getSession()->get('status'));
         Notification::assertSentTo($member, ResetPassword::class);
         Notification::assertCount(1);
+    }
+
+    /*
+     * 3. Email and name lookup used by the membership application
+     */
+
+    /**
+     * The application only needs to know whether an email is taken and whether its owner may
+     * re-apply, so that is all the lookup says. A current member's details stay private.
+     *
+     * Expects: in_use true and can_reapply false, with no id, name, photo or status.
+     */
+    public function test_looking_up_a_members_email_says_only_that_it_is_taken(): void
+    {
+        $member = $this->member();
+
+        $this->actingAs($this->member())->post('/users/check_attributes', ['email' => $member->email])
+            ->assertOk()->assertExactJson(['in_use' => true, 'can_reapply' => false]);
+    }
+
+    /**
+     * A former member re-applying re-uses their old record, so the form needs that record's id.
+     * The save checks the email again before it uses it.
+     *
+     * Expects: in_use and can_reapply true, and the record id; still no name, photo or status.
+     */
+    public function test_looking_up_a_former_members_email_offers_to_re_use_their_record(): void
+    {
+        $former = User::factory()->create(['status' => UserStatus::STATUS_INACTIVE]);
+
+        $this->actingAs($this->member())->post('/users/check_attributes', ['email' => $former->email])
+            ->assertOk()->assertExactJson(['in_use' => true, 'can_reapply' => true, 'user_id' => $former->id]);
+    }
+
+    /**
+     * Expects: an email nobody uses is reported as free, and a person with no status history (some
+     * older records) doesn't cause a server error.
+     */
+    public function test_looking_up_a_free_email_or_an_old_record_works(): void
+    {
+        $old = User::factory()->create(['status' => UserStatus::STATUS_INACTIVE]);
+        UserStatus::query()->where('user_id', $old->id)->delete();
+
+        $this->actingAs($this->member())->post('/users/check_attributes', ['email' => 'free@example.org'])
+            ->assertOk()->assertExactJson(['in_use' => false]);
+        $this->actingAs($this->member())->post('/users/check_attributes', ['email' => $old->email])
+            ->assertOk()->assertExactJson(['in_use' => true, 'can_reapply' => true, 'user_id' => $old->id]);
+    }
+
+    /**
+     * The name check only warns that someone with the same legal name exists.
+     *
+     * Expects: matches true or false, and nothing about the person.
+     */
+    public function test_looking_up_a_name_says_only_whether_it_matches(): void
+    {
+        $member = $this->member();
+
+        $this->actingAs($this->member())->post('/users/check_attributes', ['first_name' => $member->first_name, 'last_name' => $member->last_name])
+            ->assertOk()->assertExactJson(['matches' => true]);
+        $this->actingAs($this->member())->post('/users/check_attributes', ['first_name' => 'No', 'last_name' => 'Such-Person'])
+            ->assertOk()->assertExactJson(['matches' => false]);
     }
 
     /**
