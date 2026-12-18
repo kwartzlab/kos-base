@@ -10,7 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use OwenIt\Auditing\Auditable as AuditableTrait;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 
@@ -18,6 +20,9 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 #[Hidden('password', 'remember_token')]
 class User extends Authenticatable implements AuditableContract
 {
+    // the people listed in the member directory, whose profiles every member can open
+    public const DIRECTORY_STATUSES = ['active', 'hiatus'];
+
     use AuditableTrait;
     use HasFactory;
     use Notifiable;
@@ -115,6 +120,13 @@ class User extends Authenticatable implements AuditableContract
     public function current_status(): HasMany
     {
         return $this->hasMany(UserStatus::class)->where('created_at', '<', date('Y-m-d H:i:s', strtotime('tomorrow midnight')))->orderby('created_at', 'desc')->limit(1);
+    }
+
+    // true if the signed-in member may open this person's profile: their own, anyone's in the
+    // directory, or with permission to manage users, anyone's
+    public function profile_is_open(): bool
+    {
+        return $this->id == Auth::id() || in_array($this->status, self::DIRECTORY_STATUSES, true) || Gate::allows('manage-users');
     }
 
     public function team_assignments($team_id = 'all'): HasMany

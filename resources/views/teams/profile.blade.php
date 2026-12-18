@@ -111,12 +111,12 @@
                   <div class="col-md-8">
                      <h5>Team Lead(s)</h5>
                      @foreach($team->leads()->get() as $lead)
-                        <a href="/members/{{ $lead->id }}/profile" title="View Profile"><span class="badge badge-primary badge-large">{{ $lead->get_name() }}</span></a>&nbsp;
+                        <a @if($lead->profile_is_open()) href="/members/{{ $lead->id }}/profile" @endif title="View Profile"><span class="badge badge-primary badge-large">{{ $lead->get_name() }}</span></a>&nbsp;
                      @endforeach
                      <h5 style="margin-top:15px;">Members</h5>
                      @foreach($team->members()->get()->unique() as $member)
                         @if (!$team->is_lead($member->id))
-                        <a href="/members/{{ $member->id }}/profile" title="View Profile"><span class="badge badge-primary badge-large">{{ $member->get_name() }}</span></a>&nbsp;
+                        <a @if($member->profile_is_open()) href="/members/{{ $member->id }}/profile" @endif title="View Profile"><span class="badge badge-primary badge-large">{{ $member->get_name() }}</span></a>&nbsp;
                         @endif
                      @endforeach
                      <h5 style="margin-top:25px;">Managed Tools</h5>

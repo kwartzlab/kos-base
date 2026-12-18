@@ -32,14 +32,14 @@
                             @if($gatekeeper->is_default == 1)
                                 @forelse($active_users as $user)
                                     <tr>
-                                        <td><a href="/members/{{ $user->id }}/profile" title="View Profile">{{ $user->get_name() }}</a></td>
+                                        <td><a @if($user->profile_is_open()) href="/members/{{ $user->id }}/profile" @endif title="View Profile">{{ $user->get_name() }}</a></td>
                                     </tr>
                                 @empty
                                 @endforelse
                             @else
                                 @forelse($authorizations as $authorization)
                                     <tr>
-                                        <td><a href="/members/{{ $authorization->user->id }}/profile" title="View Profile">{{ $authorization->user->get_name() }}</a></td>
+                                        <td><a @if($authorization->user->profile_is_open()) href="/members/{{ $authorization->user->id }}/profile" @endif title="View Profile">{{ $authorization->user->get_name() }}</a></td>
                                         <td>{{ $authorization->created_at->diffForHumans() }}</td>
                                     </tr>
                                 @empty

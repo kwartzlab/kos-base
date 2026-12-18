@@ -10,6 +10,7 @@ use App\Models\UserStatus;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -19,6 +20,8 @@ use Tests\TestCase;
  *     a role or changes a role they hold.
  *  2. Password reset. The reset page gives the same answer whether or not an email address has an
  *     account.
+ *  3. Member directory and profiles. Members see each other's names, photos and teams, not email
+ *     addresses, and only for the people in the directory.
  */
 final class RolesAndPrivacyTest extends TestCase
 {
@@ -190,6 +193,96 @@ final class RolesAndPrivacyTest extends TestCase
 
         $this->assertSame($answers['known'], $answers['unknown']);
         $this->assertSame($password, $member->fresh()->password);
+    }
+
+    /**
+     * Expects: a plain member's directory lists other members by name but not their email
+     * address, not even in a hidden column.
+     */
+    public function test_a_member_does_not_see_email_addresses_in_the_directory(): void
+    {
+        $other = $this->member();
+
+        $this->actingAs($this->member())->get('/members')->assertOk()
+            ->assertSee($other->get_name())->assertDontSee($other->email);
+    }
+
+    /**
+     * Expects: someone who manages members still sees (and can search by) email addresses.
+     */
+    public function test_a_user_manager_still_sees_email_addresses_in_the_directory(): void
+    {
+        $other = $this->member();
+
+        $this->actingAs($this->member([['users', 'manage']]))->get('/members')->assertOk()->assertSee($other->email);
+    }
+
+    /**
+     * Expects: a member can open the profile of an active member or a member on hiatus (the
+     * people in the directory), without their email address.
+     */
+    public function test_a_member_can_open_a_current_members_profile_without_their_email(): void
+    {
+        foreach ([UserStatus::STATUS_ACTIVE, UserStatus::STATUS_HIATUS] as $status) {
+            $other = $this->member(status: $status);
+
+            $this->actingAs($this->member())->get("/members/{$other->id}/profile")->assertOk()
+                ->assertSee($other->get_name())->assertDontSee($other->email);
+        }
+    }
+
+    public static function provideNotInTheDirectory(): array
+    {
+        return [
+            'applicant' => [UserStatus::STATUS_APPLICANT],
+            'application denied' => [UserStatus::STATUS_APPLICANT_DENIED],
+            'withdrawn' => [UserStatus::STATUS_INACTIVE],
+            'removed' => [UserStatus::STATUS_TERMINATED],
+            'suspended' => [UserStatus::STATUS_SUSPENDED],
+        ];
+    }
+
+    /**
+     * Profiles of people who are not in the directory are not for other members: applicants,
+     * former members, and suspended members (suspension is for the Board only).
+     *
+     * Expects: 404, the same answer as a record that doesn't exist.
+     */
+    #[DataProvider('provideNotInTheDirectory')]
+    public function test_a_member_cannot_open_the_profile_of_someone_not_in_the_directory(string $status): void
+    {
+        $other = $this->member(status: $status);
+
+        $this->actingAs($this->member())->get("/members/{$other->id}/profile")->assertNotFound();
+    }
+
+    /**
+     * The home page shows everyone the latest applicants, who are not in the directory.
+     *
+     * Why: a link that ends in "not found" looks like kOS is broken.
+     *
+     * Expects: a member sees the applicant's name without a link; a user manager gets the link.
+     */
+    public function test_a_name_links_to_a_profile_only_for_someone_who_can_open_it(): void
+    {
+        $applicant = $this->member([], UserStatus::STATUS_APPLICANT);
+        $link = "href=\"/members/{$applicant->id}/profile\"";
+
+        $this->actingAs($this->member())->get('/')->assertOk()->assertSee($applicant->get_name())->assertDontSee($link, false);
+        $this->actingAs($this->member([['users', 'manage']]))->get('/')->assertOk()->assertSee($link, false);
+    }
+
+    /**
+     * Expects: a user manager can open anyone's profile, with the email, and a member on hiatus
+     * can open their own.
+     */
+    public function test_a_user_manager_and_the_person_themselves_can_open_any_profile(): void
+    {
+        $applicant = $this->member(status: UserStatus::STATUS_APPLICANT);
+        $onHiatus = $this->member(status: UserStatus::STATUS_HIATUS);
+
+        $this->actingAs($this->member([['users', 'manage']]))->get("/members/{$applicant->id}/profile")->assertOk()->assertSee($applicant->email);
+        $this->actingAs($onHiatus)->get("/members/{$onHiatus->id}/profile")->assertOk();
     }
 
     /**
