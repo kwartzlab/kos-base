@@ -21,6 +21,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // channels: __DIR__.'/../routes/channels.php',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Answer only to the site's own host name (from APP_URL) and any listed in TRUSTED_HOSTS,
+        // so links in emails, such as the password reset link, can't be pointed at another host.
+        // Laravel skips this check on a local machine and while tests run.
+        $middleware->trustHosts(at: fn () => array_map(
+            fn (string $host) => '^'.preg_quote($host).'$',
+            array_filter([parse_url((string) config('app.url'), PHP_URL_HOST), ...config('app.trusted_hosts', [])]),
+        ), subdomains: false);
+
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(AppServiceProvider::HOME);
 
