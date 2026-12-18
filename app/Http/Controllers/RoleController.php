@@ -7,7 +7,7 @@ use App\Models\User;
 use App\Models\UserRole;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class RoleController extends Controller
@@ -89,21 +89,13 @@ class RoleController extends Controller
     }
 
     /**
-     * Display the specified resource.
-     *
-     * @return Response
-     */
-    public function show($id)
-    {
-        //
-    }
-
-    /**
      * Show the form for editing the specified resource.
+     *
+     * @param  int  $id
      */
     public function edit($id): View
     {
-        $role = Role::find($id);
+        $role = Role::findOrFail($id);
 
         $acl_permissions = $role->permissions()->get()->toArray();
 
@@ -137,27 +129,24 @@ class RoleController extends Controller
 
     /**
      * Update the specified resource in storage.
+     *
+     * @param  int  $id
      */
     public function update(Request $request, $id): RedirectResponse
     {
+        // load existing record and update
+        $acl_role = Role::findOrFail($id);
+
         $request->validate([
             'name' => 'required',
         ]);
 
-        // load existing record and update
-        $acl_role = Role::find($id);
-
         $acl_role->name = $request->input('name');
         $acl_role->description = $request->input('description');
 
-        // save User Role
-        $acl_role->save();
-
-        // clear existing role permissions
-        $acl_role->permissions()->delete();
-
+        // the permissions ticked on the form
+        $acl_attributes = [];
         if ($request->has('acl-attributes')) {
-            $acl_attributes = [];
             // combine all ACL elements from form into one big json
             foreach (request('acl-attributes') as $key => $acl_attribute) {
                 // convert json string to array
@@ -173,9 +162,23 @@ class RoleController extends Controller
                     'operation' => $acl_operation,
                 ];
             }
-
-            $acl_role->permissions()->createMany($acl_attributes);
         }
+
+        // save the role, and change only the permissions the form changed, so the audit log shows
+        // real changes; all or nothing
+        DB::transaction(function () use ($acl_role, $acl_attributes) {
+            $acl_role->save();
+
+            $wanted = collect($acl_attributes)->map(fn ($p) => $p['object'].':'.$p['operation']);
+            $existing = $acl_role->permissions()->get();
+            $existing->reject(fn ($p) => $wanted->contains($p->object.':'.$p->operation))->each->delete();
+            $have = $existing->map(fn ($p) => $p->object.':'.$p->operation);
+            foreach (collect($acl_attributes)->unique(fn ($p) => $p['object'].':'.$p['operation']) as $permission) {
+                if (! $have->contains($permission['object'].':'.$permission['operation'])) {
+                    $acl_role->permissions()->create($permission);
+                }
+            }
+        });
 
         $message = 'User Role updated successfully.';
 
@@ -184,9 +187,13 @@ class RoleController extends Controller
 
     /**
      * Remove the specified resource from storage.
+     *
+     * @param  int  $id
      */
     public function destroy($id): RedirectResponse
     {
+        $role = Role::findOrFail($id);
+
         request()->validate([
             'confirm' => 'required',
         ]);
@@ -198,12 +205,12 @@ class RoleController extends Controller
             return redirect('/roles')->with('error', $message);
         }
 
-        $role = Role::find($id);
-
-        // delete role permissions first
-        $role->permissions()->delete();
-
-        $role->delete();
+        // the role's permissions first, one at a time so each removal is written to the audit
+        // log; all or nothing
+        DB::transaction(function () use ($role) {
+            $role->permissions()->get()->each->delete();
+            $role->delete();
+        });
 
         $message = 'User Role deleted successfully.';
 
@@ -213,6 +220,8 @@ class RoleController extends Controller
     // post new trainer to gatekeeper
     public function add_user($role_id): RedirectResponse
     {
+        Role::findOrFail($role_id);
+        request()->validate(['assign-user' => 'required|exists:users,id']);
 
         // make sure trainer isn't already in there
 
@@ -237,6 +246,9 @@ class RoleController extends Controller
     // delete trainer from gatekeeper
     public function remove_user($role_id, $user_id): RedirectResponse
     {
+        Role::findOrFail($role_id);
+        // one model, deleted on its own, so the removal is written to the audit log
+        $assigned_user = UserRole::where(['user_id' => $user_id, 'role_id' => $role_id])->firstOrFail();
 
         // ensure there is at least one superuser remaining
         if ($role_id == 1) {
@@ -248,7 +260,6 @@ class RoleController extends Controller
             }
         }
 
-        $assigned_user = UserRole::where(['user_id' => $user_id, 'role_id' => $role_id]);
         $assigned_user->delete();
 
         $message = 'User removed successfully.';

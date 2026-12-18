@@ -22,6 +22,8 @@ return [
         'reports' => ['manage', 'all', 'keys', 'users', 'gatekeepers', 'teams'],
         'roles' => ['manage'],
         'forms' => ['manage'],
+        // Developer tools: the DEVELOPMENT menu and /devinfo.
+        'dev' => ['tools'],
     ],
 
 ];

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\AuditRedacted;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,6 +29,16 @@ class User extends Authenticatable implements AuditableContract
      */
     protected $auditExclude = [
         'remember_token',
+    ];
+
+    /**
+     * The audit log records that the password changed, never the hash: a log of hashes could be
+     * cracked offline, guess by guess.
+     *
+     * @var array
+     */
+    protected $attributeModifiers = [
+        'password' => AuditRedacted::class,
     ];
 
     protected function casts(): array
@@ -210,22 +221,6 @@ class User extends Authenticatable implements AuditableContract
             'user_id' => $this->id,
             'gatekeeper_id' => $gatekeeper_id,
         ]);
-    }
-
-    // clears specific authorization for a user
-    public function delete_authorization($gatekeeper_id)
-    {
-        $result = Authorization::where(['user_id', $this->id], ['gatekeeper_id', $gatekeeper_id])->delete();
-
-        return true;
-    }
-
-    // clears all authorizations for a user
-    public function clear_authorizations()
-    {
-        $result = Authorization::where('user_id', $this->id)->delete();
-
-        return true;
     }
 
     // can the user program the system?
