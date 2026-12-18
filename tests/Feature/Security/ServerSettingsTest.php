@@ -2,16 +2,27 @@
 
 namespace Tests\Feature\Security;
 
+use App\Mail\MemberApp;
+use App\Mail\MemberAppInterviewConfirmation;
 use App\Models\Role;
+use App\Models\RolePermission;
+use App\Models\User;
+use App\Models\UserRole;
+use App\Models\UserStatus;
+use App\Services\Slack\KosBot;
+use Database\Seeders\FormsTableSeeder;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Middleware\TrustHosts;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 /**
  * Settings that belong to one server, in its .env.
  *
  *  1. Host name. kOS answers only to its own host names, so links in emails always point to it.
+ *  2. Mailing lists. The Board and members list addresses come from the server's settings, so a
+ *     test or staging copy without them never mails the real lists.
  */
 final class ServerSettingsTest extends TestCase
 {
@@ -66,5 +77,85 @@ final class ServerSettingsTest extends TestCase
         $this->assertTrue($trusted('kos.lab'));
         $this->assertFalse($trusted('10.0.0.50'));
         $this->assertFalse($trusted('other.example.com'));
+    }
+
+    /**
+     * A copy of kOS with no list addresses set (tests, staging, the demo server) sends no
+     * application copies to the lists. The applicant's own confirmation still goes out.
+     *
+     * Expects: no list addresses by default, no application copies sent, the confirmation sent.
+     */
+    public function test_application_copies_go_nowhere_without_list_addresses(): void
+    {
+        $this->assertNull(config('kwartzlabos.membership_app.admin.to'));
+        $this->assertNull(config('kwartzlabos.membership_app.members.to'));
+
+        $this->submitApplication('quiet.applicant@example.org')->assertRedirect();
+
+        Mail::assertNotQueued(MemberApp::class);
+        Mail::assertSent(MemberAppInterviewConfirmation::class);
+    }
+
+    /**
+     * Expects: with the addresses set, the Board copy and the members copy go to them.
+     */
+    public function test_application_copies_go_to_the_list_addresses_that_are_set(): void
+    {
+        config(['kwartzlabos.membership_app.admin.to' => 'board@example.org', 'kwartzlabos.membership_app.members.to' => 'members@example.org']);
+
+        $this->submitApplication('loud.applicant@example.org')->assertRedirect();
+
+        Mail::assertQueued(MemberApp::class, fn (MemberApp $mail) => $mail->build()->hasTo('board@example.org'));
+        Mail::assertQueued(MemberApp::class, fn (MemberApp $mail) => $mail->build()->hasTo('members@example.org'));
+    }
+
+    /**
+     * Submits the membership application (form 1, from the forms seeder) as a signed-in member,
+     * with mail faked and the Slack announcement stubbed out.
+     */
+    private function submitApplication(string $email)
+    {
+        $this->seed(FormsTableSeeder::class);
+        Mail::fake();
+        $this->mock(KosBot::class)->shouldReceive('postNewAppplicantMessage')->once();
+
+        return $this->actingAs($this->member())->post('/forms/1/save', [
+            'form_id' => 1, 'element-cdf75849-ccb8-4cdf' => 'i',
+            'first_name' => 'New', 'last_name' => 'Applicant', 'email' => $email,
+            'phone' => '(123) 456-7890', 'address' => '1 Any Street', 'city' => 'Kitchener',
+            'province' => 'ON', 'postal' => 'A1A 1A1', 'photo' => 'photo-file',
+        ]);
+    }
+
+    /**
+     * @param  array<int, array{0: string, 1: string}>  $permissions  [object, operation] pairs granted through one role.
+     */
+    private function member(array $permissions = [], string $status = UserStatus::STATUS_ACTIVE): User
+    {
+        $user = User::factory()->create(['status' => $status]);
+        // Everyone was active once; the profile header shows the date they joined.
+        UserStatus::query()->create(['user_id' => $user->id, 'status' => 'active', 'updated_by' => 0, 'created_at' => now()->subYear()]);
+        if ($status !== UserStatus::STATUS_ACTIVE) {
+            UserStatus::query()->create(['user_id' => $user->id, 'status' => $status, 'updated_by' => 0, 'created_at' => now()->subMonth()]);
+        }
+
+        if ($permissions) {
+            UserRole::query()->create(['user_id' => $user->id, 'role_id' => $this->role('role-'.$user->id, $permissions)->id]);
+        }
+
+        return $user;
+    }
+
+    /**
+     * @param  array<int, array{0: string, 1: string}>  $permissions
+     */
+    private function role(string $name, array $permissions): Role
+    {
+        $role = Role::query()->create(['name' => $name, 'description' => '']);
+        foreach ($permissions as [$object, $operation]) {
+            RolePermission::query()->create(['role_id' => $role->id, 'object' => $object, 'operation' => $operation]);
+        }
+
+        return $role;
     }
 }
