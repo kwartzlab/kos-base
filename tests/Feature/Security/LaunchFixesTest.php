@@ -4,6 +4,8 @@ namespace Tests\Feature\Security;
 
 use App\Mail\MemberApp;
 use App\Mail\MemberAppInterviewConfirmation;
+use App\Models\Form;
+use App\Models\FormSubmission;
 use App\Models\Gatekeeper;
 use App\Models\Key;
 use App\Models\Role;
@@ -55,6 +57,8 @@ use Tests\TestCase;
  * 13. Team pages. A trainer or maintainer role for the whole team (not one tool) shows on the
  *     team pages like any other role. Saving the team edit page changes only the roles of the
  *     people it lists (active members).
+ * 14. Forms. A disabled form can't be opened or submitted, and the forms list has no Edit link
+ *     to a page that doesn't exist.
  */
 final class LaunchFixesTest extends TestCase
 {
@@ -652,6 +656,43 @@ final class LaunchFixesTest extends TestCase
         }
         $this->assertContains($added->id, $experts);
         $this->assertNotContains($droppedActive->id, $experts);
+    }
+
+    /*
+     * 14. Forms
+     */
+
+    /**
+     * Expects: a form with status disabled is a 404 to open and to submit, and nothing is saved.
+     * Forms with status enabled (from the form builder) or active (the membership application)
+     * still open.
+     */
+    public function test_a_disabled_form_cannot_be_opened_or_submitted(): void
+    {
+        $field = ['cdf75849-ccb8-4cdf' => ['type' => 'input', 'label' => 'Your answer', 'name' => null, 'length' => null, 'mask' => null, 'required' => 0]];
+        $form = fn (string $status) => Form::query()->create(['name' => "A {$status} form", 'description' => '', 'status' => $status, 'fields' => json_encode($field)]);
+        $disabled = $form('disabled');
+
+        $this->actingAs($this->member())->get("/forms/{$disabled->id}")->assertNotFound();
+        $this->actingAs($this->member())->post("/forms/{$disabled->id}/save", ['form_id' => $disabled->id, 'element-cdf75849-ccb8-4cdf' => 'hello'])->assertNotFound();
+        $this->assertSame(0, FormSubmission::query()->count());
+
+        $this->actingAs($this->member())->get("/forms/{$form('enabled')->id}")->assertOk();
+        $this->actingAs($this->member())->get("/forms/{$form('active')->id}")->assertOk();
+    }
+
+    /**
+     * Forms can't be edited in kOS (there is no edit page), so the list doesn't offer it, and an
+     * active form is shown as enabled.
+     *
+     * Expects: no Edit link on /forms, and the membership application listed as Enabled.
+     */
+    public function test_the_forms_list_shows_no_edit_link_and_active_forms_as_enabled(): void
+    {
+        $this->seed(FormsTableSeeder::class);
+
+        $this->actingAs($this->superuser())->get('/forms')->assertOk()
+            ->assertDontSee('/form/1/edit', false)->assertSee('Enabled')->assertDontSee('Disabled');
     }
 
     /**
