@@ -95,12 +95,8 @@
       @slot('title')
       Email Address already in use
       @endslot
-      <p>This email address is already in use by the following user:</p>
-      <p style="text-align:center;">
-         <img class="profile-image img-responsive img-circle user-photo" src="" onerror="this.onerror=null;this.src='{{ asset('img/no-user-photo.png') }}';">
-         <br /><h4 style="text-align:center"><span class="user-name" style="font-weight:bold;"></span>&nbsp;&nbsp;<span class="badge user-status badge-large"></span></h4>
-      </p>
-      <p>Is this user reapplying? If not, a different email address must be used.</p>
+      <p>This email address belongs to a former member.</p>
+      <p>Is this person reapplying? If not, a different email address must be used.</p>
       @endcomponent
 
       @component('shared.modal_yesno', [
@@ -114,27 +110,23 @@
       @slot('title')
       Email Address already in use
       @endslot
-      <p>This email address is already in use by the following user:</p>
-      <p style="text-align:center;">
-         <img class="profile-image img-responsive img-circle user-photo" src="" onerror="this.onerror=null;this.src='{{ asset('img/no-user-photo.png') }}';">
-         <br /><h4 style="text-align:center"><span class="user-name" style="font-weight:bold;"></span>&nbsp;&nbsp;<span class="badge user-status badge-large"></span></h4>
-      </p>
-      <p>You cannot use an email address from an active user.</p>
+      <p>This email address is already in use.</p>
+      <p>A different email address must be used.</p>
       @endcomponent
 
       @component('shared.modal_yesno', [
          'name' => 'matching_name',
+         'buttons' => [
+            'yes' => 'OK',
+            'no' => NULL
+         ]
       ])
 
       @slot('title')
       Name matches another user
       @endslot
-      <p>This name matches an existing user:</p>
-      <p style="text-align:center;">
-         <img class="profile-image img-responsive img-circle user-photo" src="" onerror="this.onerror=null;this.src='{{ asset('img/no-user-photo.png') }}';">
-         <br /><h4 style="text-align:center"><span class="user-name" style="font-weight:bold;"></span>&nbsp;&nbsp;<span class="badge user-status badge-large"></span></h4>
-      </p>
-      <p>Is this a different person applying?</p>
+      <p>This name matches someone who already has a kOS record.</p>
+      <p>If this person is a former member, use the email address from their old record.</p>
       @endcomponent
 
 
@@ -180,14 +172,13 @@ $(document).on('change', '#email', function(e) {
          url:"/users/check_attributes",
          data:{ email: email },
          success: function (data, textStatus, oHTTP) {
-            if (data.user_id>0) {
-               $('.btn-yes','#modal-returning_user').data('recordId', data.user_id);
-               $('.btn-no','#modal-returning_user').data('recordId', data.user_id);
-               build_user_profile(data)
-               if (data.status === 'active') {
-                  $('#modal-active_user').modal('show');
-               } else {
+            if (data.in_use) {
+               if (data.can_reapply) {
+                  $('.btn-yes','#modal-returning_user').data('recordId', data.user_id);
+                  $('.btn-no','#modal-returning_user').data('recordId', data.user_id);
                   $('#modal-returning_user').modal('show');
+               } else {
+                  $('#modal-active_user').modal('show');
                }
             }
          }
@@ -227,54 +218,12 @@ function check_user_name() {
          url:"/users/check_attributes",
          data:{ first_name: first_name, last_name: last_name },
          success: function (data, textStatus, oHTTP) {
-            if (data.user_id>0) {
-               $('.btn-yes','#modal-matching_name').data('recordId', data.user_id);
-               $('.btn-no','#modal-matching_name').data('recordId', data.user_id);
-               build_user_profile(data)
+            if (data.matches) {
                $('#modal-matching_name').modal('show');
             }
          }
    });
 
-}
-
-function build_user_profile(data) {
-   $('.user-name').html(data.name)
-   $('.user-photo').attr('src','/storage/images/users/' + data.photo + '-256px.jpeg');
-   switch(data.status){
-      case 'active':
-         $('.user-status').addClass('badge-success')
-         $('.user-status').html('{{ config('kwartzlabos.user_status.active.name' )}}')
-      break;
-      case 'inactive':
-         $('.user-status').addClass('badge-danger')
-         $('.user-status').html('{{ config('kwartzlabos.user_status.inactive.name' )}}')
-      break;
-      case 'inactive-abandoned':
-         $('.user-status').addClass('badge-danger')
-         $('.user-status').html('{{ config('kwartzlabos.user_status.inactive-abandoned.name' )}}')
-      break;
-      case 'terminated':
-         $('.user-status').addClass('badge-danger')
-         $('.user-status').html('{{ config('kwartzlabos.user_status.terminated.name' )}}')
-      break;
-      case 'hiatus':
-         $('.user-status').addClass('badge-warning')
-         $('.user-status').html('{{ config('kwartzlabos.user_status.hiatus.name' )}}')
-      break;
-      case 'applicant':
-         $('.user-status').addClass('badge-warning')
-         $('.user-status').html('{{ config('kwartzlabos.user_status.applicant.name' )}}')
-      break;
-      case 'applicant-denied':
-         $('.user-status').addClass('badge-danger')
-         $('.user-status').html('{{ config('kwartzlabos.user_status.applicant-denied.name' )}}')
-      break;
-      case 'applicant-abandoned':
-         $('.user-status').addClass('badge-warning')
-         $('.user-status').html('{{ config('kwartzlabos.user_status.applicant-abandoned.name' )}}')
-      break;
-   }
 }
 
 </script>
