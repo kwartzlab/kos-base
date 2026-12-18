@@ -72,6 +72,39 @@ final class PhotoFilesTest extends TestCase
     }
 
     /**
+     * The photo page sends a PNG made by the cropping tool, but anyone can post to the same address
+     * directly, with anything in the image field.
+     *
+     * Why: the bytes used to be written to the public folder before kOS checked they were an image,
+     * so a non-image left a file behind and the answer was a server error (500).
+     *
+     * Expects: a validation error on the image, and no file saved anywhere in the public folder.
+     */
+    #[DataProvider('notImages')]
+    public function test_something_that_is_not_an_image_is_refused_and_not_saved(mixed $image): void
+    {
+        $this->actingAs(User::factory()->active()->create())
+            ->postJson('/image-crop/users', ['image' => $image, 'photo_type' => 'users'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('image');
+
+        $this->assertSame([], File::allFiles($this->publicPath));
+    }
+
+    public static function notImages(): array
+    {
+        return [
+            'text labelled as a PNG' => ['data:image/png;base64,'.base64_encode('this is not an image')],
+            'PHP labelled as a PNG' => ['data:image/png;base64,'.base64_encode('<?php echo 1;')],
+            'not base64' => ['data:image/png;base64,***'],
+            'not a data address' => ['just some text'],
+            'empty' => [''],
+            'a list' => [['data:image/png;base64,']],
+            'none' => [null],
+        ];
+    }
+
+    /**
      * The three kinds of photo kOS has keep working.
      *
      * Expects: the photo is saved in the folder for its kind.

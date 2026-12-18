@@ -10,7 +10,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Intervention\Image\Exception\NotReadableException;
 use Intervention\Image\ImageManagerStatic as Image;
 
 class ImageController extends Controller
@@ -45,22 +47,21 @@ class ImageController extends Controller
     /* Process cropped image for use by kOS */
     public function imageCropPost(Request $request): JsonResponse
     {
-        // the kind of photo decides which folder it is saved in, so only accept the ones kOS has
-        $request->validate(['photo_type' => ['required', 'string', Rule::in(self::PHOTO_TYPES)]]);
+        // the kind of photo decides which folder it is saved in, so only accept the ones kOS has;
+        // the folder is built only from the value that passed validation
+        $validated = $request->validate([
+            'photo_type' => ['required', 'string', Rule::in(self::PHOTO_TYPES)],
+            'image' => ['required', 'string'],
+        ]);
+        $photo_type = $validated['photo_type'];
 
-        // parse input from croppie
-        $data = $request->image;
-
-        [$type, $data] = explode(';', $data);
-        [, $data] = explode(',', $data);
-
-        $data = base64_decode($data);
+        // the bytes of the photo, refused unless they really are an image, before anything is saved
+        $data = $this->image_bytes($validated['image']);
 
         // create random filename and set path
         $image_name = md5(Str::uuid().microtime());
 
         $rec = null;
-        $photo_type = $request->input('photo_type');
         $path = public_path().'/storage/images/'.$photo_type.'/';
 
         if ($request->filled('id')) {
@@ -138,7 +139,34 @@ class ImageController extends Controller
         return response()->json(['success' => 'done', 'filename' => $image_name]);
     }
 
-    /* Whether a record's saved photo is a plain file name that no other record of its kind uses */
+    /*
+     * The bytes of an uploaded photo. The cropping tool sends a PNG as a data address
+     * ("data:image/png;base64,..."), but anyone can post here directly, so the image is decoded
+     * once to prove it is one. Anything else is a validation error on the image field.
+     */
+    private function image_bytes(string $upload): string
+    {
+        $data = preg_match('/\Adata:image\/[a-z]+;base64,(.+)\z/s', $upload, $parts) === 1 ? base64_decode($parts[1], true) : false;
+
+        try {
+            if ($data !== false && $data !== '') {
+                Image::make($data);
+
+                return $data;
+            }
+        } catch (NotReadableException) {
+            // not an image; refused below
+        }
+
+        throw ValidationException::withMessages(['image' => 'The photo must be an image.']);
+    }
+
+    /*
+     * Whether it is safe to delete this record's current photo files when a new photo replaces it.
+     * True only when the saved name is a plain file name (letters, digits, - and _, so it can't
+     * point outside the photo folder) and no other record of the same kind uses the same photo.
+     * Older records have some shared or unusual names, and those files are left alone.
+     */
     private function only_used_by(User|Team|Gatekeeper $rec): bool
     {
         return preg_match(self::PHOTO_NAME_PATTERN, (string) $rec->photo) === 1
