@@ -99,14 +99,14 @@ final class StatusChangesTest extends TestCase
      * from a stale page). kOS must refuse it cleanly, so the admin sees a normal error and not a
      * crash.
      *
-     * Expects: 403 when the status is missing, and 403 for a member id that does not exist.
+     * Expects: 403 when the status is missing, and 404 for a member id that does not exist.
      * Regression: both used to crash with a 500 (the code passed null where the error page expects
      * data).
      */
     public function test_a_change_without_a_status_or_for_an_unknown_member_is_refused(): void
     {
         $this->actingAs($this->admin)->post("/users/{$this->member->id}/status", ['effective_date' => now()->toDateString()])->assertForbidden();
-        $this->actingAs($this->admin)->post('/users/999999/status', ['status_type' => 'active', 'effective_date' => now()->toDateString()])->assertForbidden();
+        $this->actingAs($this->admin)->post('/users/999999/status', ['status_type' => 'active', 'effective_date' => now()->toDateString()])->assertNotFound();
     }
 
     /**
