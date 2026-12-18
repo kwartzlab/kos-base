@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Security;
 
+use App\Models\Key;
 use App\Models\Role;
 use App\Models\RolePermission;
 use App\Models\User;
+use App\Models\UserFlag;
 use App\Models\UserRole;
 use App\Models\UserStatus;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -22,6 +24,8 @@ use Tests\TestCase;
  *     account.
  *  3. Member directory and profiles. Members see each other's names, photos and teams, not email
  *     addresses, and only for the people in the directory.
+ *  4. Kiosk sign-in. A fob signs in at the kiosk only for an active member whose keys aren't
+ *     disabled, and the kiosk limits how many fobs can be tried in a minute.
  */
 final class RolesAndPrivacyTest extends TestCase
 {
@@ -283,6 +287,44 @@ final class RolesAndPrivacyTest extends TestCase
 
         $this->actingAs($this->member([['users', 'manage']]))->get("/members/{$applicant->id}/profile")->assertOk()->assertSee($applicant->email);
         $this->actingAs($onHiatus)->get("/members/{$onHiatus->id}/profile")->assertOk();
+    }
+
+    /**
+     * A member whose keys are disabled can't open the doors with their fob, so it mustn't sign
+     * them in at the kiosk either.
+     *
+     * Expects: not signed in, and the kiosk shows Access Denied. An active member with a working
+     * fob is still signed in.
+     */
+    public function test_a_fob_with_disabled_keys_does_not_sign_in_at_the_kiosk(): void
+    {
+        $disabled = $this->member();
+        Key::query()->forceCreate(['user_id' => $disabled->id, 'rfid' => md5('fob-disabled'), 'description' => 'Fob']);
+        UserFlag::query()->create(['user_id' => $disabled->id, 'flag' => UserFlag::FLAG_KEYS_DISABLED]);
+        $working = $this->member();
+        Key::query()->forceCreate(['user_id' => $working->id, 'rfid' => md5('fob-working'), 'description' => 'Fob']);
+
+        $this->post('/kiosk/authenticate', ['rfid' => 'fob-disabled'])->assertOk()->assertSee('Access Denied');
+        $this->assertGuest();
+
+        $this->post('/kiosk/authenticate', ['rfid' => 'fob-working'])->assertRedirect('/kiosk');
+        $this->assertAuthenticatedAs($working);
+    }
+
+    /**
+     * Each try at the kiosk is a guess at a fob number, so only a limited number are allowed in a
+     * minute. A queue of members signing in stays well under it.
+     *
+     * Expects: the first 20 tries in a minute are answered; the 21st is refused with 429.
+     */
+    public function test_the_kiosk_limits_tries_per_minute(): void
+    {
+        for ($i = 1; $i <= 20; $i++) {
+            $this->post('/kiosk/authenticate', ['rfid' => "guess-{$i}"])->assertOk();
+        }
+
+        // the kiosk has no keyboard, so its page has to go back to the start by itself
+        $this->post('/kiosk/authenticate', ['rfid' => 'guess-21'])->assertStatus(429)->assertSee('http-equiv="refresh"', false)->assertSee('url=/kiosk');
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Middleware\HandleCors;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
@@ -69,6 +70,16 @@ return Application::configure(basePath: dirname(__DIR__))
                 return redirect()->away(rtrim($app_url, '/').'/'.ltrim($request->getRequestUri(), '/'), 302);
             }
         });
+
+        // too many tries at the kiosk: a kiosk page that goes back to the start by itself, because
+        // the kiosk has no keyboard to reload Laravel's own error page with
+        $exceptions->render(fn (ThrottleRequestsException $e, Request $request) => $request->is('kiosk/*') ? response()->view('kiosk.page', ['page' => [
+            'title' => 'Login',
+            'icon' => 'warning',
+            'heading' => 'Too many tries. Please wait a minute.',
+            'refresh' => 10,
+            'refresh_url' => '/kiosk',
+        ]], 429, $e->getHeaders()) : null);
 
         // API clients get errors as JSON, whatever their Accept header says.
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api', 'api/*') || $request->expectsJson());
