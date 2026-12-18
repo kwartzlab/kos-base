@@ -27,6 +27,8 @@ final class SendActiveMembersEmailTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // the list addresses come from .env and are empty by default; these tests need them set
+        config(['kwartzlabos.membership_app.admin.to' => 'board@example.org', 'kwartzlabos.membership_app.members.to' => 'members@example.org']);
         $this->door = Gatekeeper::factory()->create(['name' => 'Front Door', 'type' => 'doorway']);
         $this->tool = Gatekeeper::factory()->create(['name' => 'Table Saw', 'type' => 'lockout']);
     }

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Security;
 
+use App\Mail\MemberApp;
+use App\Mail\MemberAppInterviewConfirmation;
 use App\Models\Gatekeeper;
 use App\Models\Key;
 use App\Models\Role;
@@ -45,6 +47,8 @@ use Tests\TestCase;
  *     disabled, and the kiosk limits how many fobs can be tried in a minute.
  * 10. Text members type in is shown as text. A name on the kiosk and a Facebook link on a
  *     profile can't carry a script.
+ * 11. Mailing lists. The Board and members list addresses come from the server's settings, so a
+ *     test or staging copy without them never mails the real lists.
  */
 final class LaunchFixesTest extends TestCase
 {
@@ -443,17 +447,7 @@ final class LaunchFixesTest extends TestCase
         foreach (array_chunk($taken, 500) as $chunk) {
             DB::table('users')->insert(array_map(fn ($n) => ['email' => "taken{$n}@example.org", 'member_id' => $n] + $row, $chunk));
         }
-        $this->seed(FormsTableSeeder::class);
-        Mail::fake();
-        // the new applicant is announced in Slack; no Slack in tests
-        $this->mock(KosBot::class)->shouldReceive('postNewAppplicantMessage')->once();
-
-        $this->actingAs($this->member())->post('/forms/1/save', [
-            'form_id' => 1, 'element-cdf75849-ccb8-4cdf' => 'i',
-            'first_name' => 'New', 'last_name' => 'Applicant', 'email' => 'new.applicant@example.org',
-            'phone' => '(123) 456-7890', 'address' => '1 Any Street', 'city' => 'Kitchener',
-            'province' => 'ON', 'postal' => 'A1A 1A1', 'photo' => 'photo-file',
-        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->submitApplication('new.applicant@example.org')->assertSessionHasNoErrors()->assertRedirect();
 
         $this->assertSame($free, (int) User::query()->where('email', 'new.applicant@example.org')->value('member_id'));
     }
@@ -533,6 +527,58 @@ final class LaunchFixesTest extends TestCase
 
         $this->actingAs($this->member())->get("/members/{$member->id}/profile")->assertOk()->assertDontSee('javascript:alert(1)', false);
         $this->actingAs($this->member())->get("/members/{$other->id}/profile")->assertOk()->assertSee('href="https://facebook.com/someone"', false);
+    }
+
+    /*
+     * 11. Mailing lists
+     */
+
+    /**
+     * A copy of kOS with no list addresses set (tests, staging, the demo server) sends no
+     * application copies to the lists. The applicant's own confirmation still goes out.
+     *
+     * Expects: no list addresses by default, no application copies sent, the confirmation sent.
+     */
+    public function test_application_copies_go_nowhere_without_list_addresses(): void
+    {
+        $this->assertNull(config('kwartzlabos.membership_app.admin.to'));
+        $this->assertNull(config('kwartzlabos.membership_app.members.to'));
+
+        $this->submitApplication('quiet.applicant@example.org')->assertRedirect();
+
+        Mail::assertNotQueued(MemberApp::class);
+        Mail::assertSent(MemberAppInterviewConfirmation::class);
+    }
+
+    /**
+     * Expects: with the addresses set, the Board copy and the members copy go to them.
+     */
+    public function test_application_copies_go_to_the_list_addresses_that_are_set(): void
+    {
+        config(['kwartzlabos.membership_app.admin.to' => 'board@example.org', 'kwartzlabos.membership_app.members.to' => 'members@example.org']);
+
+        $this->submitApplication('loud.applicant@example.org')->assertRedirect();
+
+        Mail::assertQueued(MemberApp::class, fn (MemberApp $mail) => $mail->build()->hasTo('board@example.org'));
+        Mail::assertQueued(MemberApp::class, fn (MemberApp $mail) => $mail->build()->hasTo('members@example.org'));
+    }
+
+    /**
+     * Submits the membership application (form 1, from the forms seeder) as a signed-in member,
+     * with mail faked and the Slack announcement stubbed out.
+     */
+    private function submitApplication(string $email)
+    {
+        $this->seed(FormsTableSeeder::class);
+        Mail::fake();
+        $this->mock(KosBot::class)->shouldReceive('postNewAppplicantMessage')->once();
+
+        return $this->actingAs($this->member())->post('/forms/1/save', [
+            'form_id' => 1, 'element-cdf75849-ccb8-4cdf' => 'i',
+            'first_name' => 'New', 'last_name' => 'Applicant', 'email' => $email,
+            'phone' => '(123) 456-7890', 'address' => '1 Any Street', 'city' => 'Kitchener',
+            'province' => 'ON', 'postal' => 'A1A 1A1', 'photo' => 'photo-file',
+        ]);
     }
 
     /**
