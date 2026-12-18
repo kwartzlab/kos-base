@@ -49,6 +49,8 @@ use Tests\TestCase;
  *     profile can't carry a script.
  * 11. Mailing lists. The Board and members list addresses come from the server's settings, so a
  *     test or staging copy without them never mails the real lists.
+ * 12. Proxies. Behind a proxy that handles HTTPS, kOS believes the proxy's "this was HTTPS"
+ *     header only from the proxy addresses listed in TRUSTED_PROXIES.
  */
 final class LaunchFixesTest extends TestCase
 {
@@ -561,6 +563,33 @@ final class LaunchFixesTest extends TestCase
 
         Mail::assertQueued(MemberApp::class, fn (MemberApp $mail) => $mail->build()->hasTo('board@example.org'));
         Mail::assertQueued(MemberApp::class, fn (MemberApp $mail) => $mail->build()->hasTo('members@example.org'));
+    }
+
+    /*
+     * 12. Proxies
+     */
+
+    /**
+     * In production kOS sends every plain-HTTP request to HTTPS. Behind a proxy that handles
+     * HTTPS, the request reaches kOS as plain HTTP with an X-Forwarded-Proto: https header; unless
+     * kOS believes that header, it redirects forever.
+     *
+     * Expects: TRUSTED_PROXIES is read into config trustedproxy.proxies (Laravel's setting). With
+     * the proxy's address listed the page loads; the same header from any other address, or with
+     * no proxies listed, is ignored and the request is sent to HTTPS.
+     */
+    public function test_the_https_header_is_believed_only_from_a_listed_proxy(): void
+    {
+        $this->assertSame(['trustedproxy.proxies' => null], ['trustedproxy.proxies' => config('trustedproxy.proxies', 'no setting')]);
+        config(['app.env' => 'production']);
+        // a full http:// address: the test client otherwise reuses the scheme of the last request
+        $viaProxy = fn (string $from) => $this->withServerVariables(['REMOTE_ADDR' => $from])->withHeader('X-Forwarded-Proto', 'https')->get('http://localhost/login');
+
+        $viaProxy('10.0.0.1')->assertRedirect();
+
+        config(['trustedproxy.proxies' => '10.0.0.1']);
+        $viaProxy('10.0.0.1')->assertOk();
+        $viaProxy('10.0.0.99')->assertRedirect();
     }
 
     /**
