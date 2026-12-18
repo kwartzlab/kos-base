@@ -97,7 +97,8 @@ Route::middleware(['auth', 'can:manage-roles'])->group(function () {
 
 // Kiosk routes
 Route::get('/kiosk', [KioskController::class, 'index']);
-Route::post('/kiosk/authenticate', [KioskController::class, 'authenticate']);
+// each try is a guess at a fob number, so only 20 a minute from one address
+Route::post('/kiosk/authenticate', [KioskController::class, 'authenticate'])->middleware('throttle:20,1');
 Route::get('/kiosk/logout', [KioskController::class, 'logout']);
 Route::get('/kiosk/unlock', [KioskController::class, 'unlock'])->middleware(['auth', 'can:manage-keys']);
 Route::get('/kiosk/create_key', [KioskController::class, 'create_key'])->middleware(['auth', 'can:manage-keys']);
