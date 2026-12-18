@@ -198,40 +198,44 @@ class FormsController extends Controller
     public function show($id)
     {
         $form = Form::findOrFail($id);
+        // a disabled form is answered as if it didn't exist
+        abort_if($form->status === 'disabled', 404);
         \Session::flash('skip_individual_errors', 1);
 
-        $form_fields = json_decode($form->fields);
+        if ($form != null) {
+            $form_fields = json_decode($form->fields);
 
-        // determine any form conditions
-        if ($form->conditions != null) {
-            $form_conditions = json_decode($form->conditions);
-            $message = null;
+            // determine any form conditions
+            if ($form->conditions != null) {
+                $form_conditions = json_decode($form->conditions);
+                $message = null;
 
-            // loop through conditions
-            foreach ($form_conditions as $key => $form_condition) {
-                switch ($form_condition->condition) {
-                    // has form opened yet?
-                    case 'form_opens':
-                        $form_opens = new Carbon($form_condition->value);
-                        if ($form_opens->gt(Carbon::now())) {
-                            $message .= 'The '.$form->name.' form does not open until '.$form_opens->format('Y-m-d').' at '.$form_opens->format('g:ia T');
+                // loop through conditions
+                foreach ($form_conditions as $key => $form_condition) {
+                    switch ($form_condition->condition) {
+                        // has form opened yet?
+                        case 'form_opens':
+                            $form_opens = new Carbon($form_condition->value);
+                            if ($form_opens->gt(Carbon::now())) {
+                                $message .= 'The '.$form->name.' form does not open until '.$form_opens->format('Y-m-d').' at '.$form_opens->format('g:ia T');
 
-                            return redirect('/')->with('error', $message);
-                        }
-                        break;
-                        // user must have a speciifc status to continue
-                    case 'user_status':
-                        if (\Auth::user()->status != $form_condition->value) {
-                            $message .= ' '.$form_condition->text.' ['.$form->name.']';
+                                return redirect('/')->with('error', $message);
+                            }
+                            break;
+                            // user must have a speciifc status to continue
+                        case 'user_status':
+                            if (\Auth::user()->status != $form_condition->value) {
+                                $message .= ' '.$form_condition->text.' ['.$form->name.']';
 
-                            return redirect('/')->with('error', $message);
-                        }
-                        break;
+                                return redirect('/')->with('error', $message);
+                            }
+                            break;
+                    }
                 }
             }
-        }
 
-        return view('forms.show', compact('form', 'form_fields'));
+            return view('forms.show', compact('form', 'form_fields'));
+        }
     }
 
     /*
@@ -302,6 +306,8 @@ class FormsController extends Controller
         session(['last_image_upload' => null]);
 
         $form = Form::findOrFail($request->input('form_id'));
+        // a disabled form takes no submissions
+        abort_if($form->status === 'disabled', 404);
 
         $form_fields = json_decode($form->fields);
 
