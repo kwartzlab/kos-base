@@ -22,18 +22,19 @@ final class DatabaseSeederTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * The seeded Board member opens each role's edit page.
+     * The seeded superuser opens each role's edit page.
      *
      * Why: the page shows how long ago each person was given the role, so a role assignment
-     * without a date is an error page instead.
+     * without a date is an error page instead. Only a superuser can open every role: nobody else
+     * opens the Superuser role.
      */
     public function test_every_role_page_opens(): void
     {
         $this->seed(DatabaseSeeder::class);
-        $board = User::query()->where('email', 'bod-dev@kwartzlab.ca')->firstOrFail();
+        $superuser = User::query()->where('email', 'superuser-dev@kwartzlab.ca')->firstOrFail();
 
         foreach (Role::all() as $role) {
-            $this->actingAs($board)->get("/roles/{$role->id}/edit")->assertOk();
+            $this->actingAs($superuser)->get("/roles/{$role->id}/edit")->assertOk();
         }
     }
 
