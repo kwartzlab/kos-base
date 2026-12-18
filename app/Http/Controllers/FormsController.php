@@ -234,6 +234,26 @@ class FormsController extends Controller
         return view('forms.show', compact('form', 'form_fields'));
     }
 
+    /*
+     * A random member number from 1000 to 9999 that nobody has yet (the column is unique).
+     *
+     * TODO 2026-12-18: TurnerCam asks why we are using random numbers in the first place and if the
+     * number space needs to be limited to 8999 options? Investigate if it's related to integrated
+     * things like gatekeeper perhaps.
+     */
+    private function free_member_id(): int
+    {
+        if (User::whereBetween('member_id', [1000, 9999])->count() >= 9000) {
+            throw new \RuntimeException('Every member number from 1000 to 9999 is taken.');
+        }
+
+        do {
+            $member_id = random_int(1000, 9999);
+        } while (User::where('member_id', $member_id)->exists());
+
+        return $member_id;
+    }
+
     private function generate_random_password()
     {
         $characters = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()_+-=';
@@ -481,7 +501,7 @@ class FormsController extends Controller
                         'province' => $request->input('province'),
                         'postal' => $request->input('postal'),
                         'password' => Hash::make($this->generate_random_password()),
-                        'member_id' => rand(1000, 9999),
+                        'member_id' => $this->free_member_id(),
                         'photo' => $request->input('photo'),
                     ]);
 

@@ -10,10 +10,14 @@ use App\Models\TeamRequest;
 use App\Models\User;
 use App\Models\UserRole;
 use App\Models\UserStatus;
+use App\Services\Slack\KosBot;
+use Database\Seeders\FormsTableSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Middleware\TrustHosts;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -33,6 +37,7 @@ use Tests\TestCase;
  *  6. Host name. kOS answers only to its own host names, so links in emails always point to it.
  *  7. Training requests. Members asking for and cancelling training is turned off until it is
  *     finished; trainers still work through the requests already in the database.
+ *  8. Member numbers. A new applicant gets a member number nobody else has.
  */
 final class LaunchFixesTest extends TestCase
 {
@@ -411,6 +416,39 @@ final class LaunchFixesTest extends TestCase
         $this->actingAs($member)->get("/teams/training_cancel/{$request->id}")->assertJson(['status' => 'error']);
 
         $this->assertSame('new', $request->fresh()->status);
+    }
+
+    /*
+     * 8. Member numbers
+     */
+
+    /**
+     * Member numbers are picked at random from 1000 to 9999 and must be unique. With every number
+     * but one taken, the application must still go through and get the free one.
+     *
+     * Expects: no error, and the new applicant has the one free number.
+     */
+    public function test_a_new_applicant_gets_a_member_number_nobody_has(): void
+    {
+        $free = 4321;
+        $taken = array_values(array_diff(range(1000, 9999), [$free]));
+        $row = User::factory()->raw(['status' => 'inactive']);
+        foreach (array_chunk($taken, 500) as $chunk) {
+            DB::table('users')->insert(array_map(fn ($n) => ['email' => "taken{$n}@example.org", 'member_id' => $n] + $row, $chunk));
+        }
+        $this->seed(FormsTableSeeder::class);
+        Mail::fake();
+        // the new applicant is announced in Slack; no Slack in tests
+        $this->mock(KosBot::class)->shouldReceive('postNewAppplicantMessage')->once();
+
+        $this->actingAs($this->member())->post('/forms/1/save', [
+            'form_id' => 1, 'element-cdf75849-ccb8-4cdf' => 'i',
+            'first_name' => 'New', 'last_name' => 'Applicant', 'email' => 'new.applicant@example.org',
+            'phone' => '(123) 456-7890', 'address' => '1 Any Street', 'city' => 'Kitchener',
+            'province' => 'ON', 'postal' => 'A1A 1A1', 'photo' => 'photo-file',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame($free, (int) User::query()->where('email', 'new.applicant@example.org')->value('member_id'));
     }
 
     /**
