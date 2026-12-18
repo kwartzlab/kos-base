@@ -10,18 +10,22 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class MembersController extends Controller
 {
+    // the people listed in the member directory, whose profiles every member can open
+    private const DIRECTORY_STATUSES = ['active', 'hiatus'];
+
     /**
      * Display a listing of the resource.
      */
     public function index($view = 'default'): View
     {
-        $users = User::where('status', 'active')->orwhere('status', 'hiatus')->orderby('first_preferred')->get();
+        $users = User::whereIn('status', self::DIRECTORY_STATUSES)->orderby('first_preferred')->get();
 
         $page_title = 'Member Directory ('.count($users).')';
 
@@ -75,6 +79,10 @@ class MembersController extends Controller
     public function edit($id): View
     {
         $user = User::findOrFail($id);
+
+        // other members see only the profiles of people in the directory; a user manager sees
+        // anyone's, and everyone sees their own. Anyone else is answered as if there were no record.
+        abort_unless($user->id == \Auth::id() || Gate::allows('manage-users') || in_array($user->status, self::DIRECTORY_STATUSES, true), 404);
 
         if ($id == \Auth::user()->id) {
             $page_title = 'My Profile';

@@ -68,7 +68,9 @@
             @endif
 
             <h5 style="margin-top:25px;">
+            @if (($user->id == \Auth::user()->id) || (Auth::user()->can('manage-users')))
             <a href="mailto:{{ $user->email }}" title="Email"><i class="far fa-envelope fa-2x circle-icon-64"></i></a>
+            @endif
 
             @php($socials = $user->socials()->get())
             @if(count($socials)>0)
