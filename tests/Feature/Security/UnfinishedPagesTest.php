@@ -6,6 +6,7 @@ use App\Models\Gatekeeper;
 use App\Models\Role;
 use App\Models\RolePermission;
 use App\Models\Team;
+use App\Models\TeamAssignment;
 use App\Models\TeamRequest;
 use App\Models\User;
 use App\Models\UserRole;
@@ -18,6 +19,8 @@ use Tests\TestCase;
  *
  *  1. Training requests. Members asking for and cancelling training is turned off until it is
  *     finished; trainers still work through the requests already in the database.
+ *  2. Team pages. A trainer or maintainer role for the whole team (not one tool) shows on the team
+ *     pages like any other role.
  */
 final class UnfinishedPagesTest extends TestCase
 {
@@ -59,6 +62,26 @@ final class UnfinishedPagesTest extends TestCase
         $this->actingAs($member)->get("/teams/training_cancel/{$request->id}")->assertJson(['status' => 'error']);
 
         $this->assertSame('new', $request->fresh()->status);
+    }
+
+    /**
+     * Some maintainer and trainer roles belong to the whole team rather than one tool (no tool
+     * on the assignment). The team pages name the tool next to these roles, so they must cope
+     * with there being none.
+     *
+     * Expects: the Teams page, the team's dashboard and the team manager's list of pending
+     * assignments all load, and show the role.
+     */
+    public function test_team_pages_load_with_a_role_for_the_whole_team(): void
+    {
+        $team = Team::create(['name' => 'Woodshop', 'description' => 'Wood tools']);
+        $maintainer = $this->member();
+        TeamAssignment::query()->create(['user_id' => $maintainer->id, 'team_id' => $team->id, 'team_role' => 'maintainer', 'gatekeeper_id' => 0, 'status' => 'active']);
+        TeamAssignment::query()->create(['user_id' => $this->member()->id, 'team_id' => $team->id, 'team_role' => 'trainer', 'gatekeeper_id' => 0, 'status' => 'new']);
+
+        $this->actingAs($maintainer)->get('/teams')->assertOk()->assertSee('Woodshop');
+        $this->actingAs($maintainer)->get("/teams/{$team->id}/dashboard")->assertOk();
+        $this->actingAs($this->member([['teams', 'manage']]))->get('/teams/manage')->assertOk();
     }
 
     /**

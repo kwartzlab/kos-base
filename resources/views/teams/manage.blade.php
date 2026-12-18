@@ -29,7 +29,8 @@
          <tbody>
             @foreach($team_assignments as $assignment)
                <tr class="request_row" id="request-{{ $assignment->id }}">
-                  <td>{{ $assignment->gatekeeper()->first()->name }}</td>
+                  {{-- a role for the whole team has no tool --}}
+                  <td>{{ $assignment->gatekeeper()->first()->name ?? 'Whole team' }}</td>
                   <td>{{ $assignment->user()->first()->get_name() }}</td>
                   <td>{{ config('kwartzlabos.team_roles.' . $assignment->team_role . '.name') }}</td>
                   <td>

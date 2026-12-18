@@ -17,7 +17,7 @@
                      <h5>My Roles</h5>
                      <p>@foreach($team->assignments()->where('user_id', \Auth::user()->id)->get() as $assignment)
                            @if(($assignment->team_role == 'trainer') || ($assignment->team_role == 'maintainer'))
-                                 <span class="badge badge-primary badge-large">{{ $team_roles[$assignment->team_role]['name'] }} - {{ $assignment->gatekeeper()->first()->name }} </span>&nbsp;
+                                 <span class="badge badge-primary badge-large">{{ $team_roles[$assignment->team_role]['name'] }}@if($assignment->gatekeeper()->first()) - {{ $assignment->gatekeeper()->first()->name }}@endif </span>&nbsp;
                            @else
                                  <span class="badge badge-primary badge-large">{{ $team_roles[$assignment->team_role]['name'] }}</span>&nbsp;
                            @endif
