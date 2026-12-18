@@ -32,13 +32,12 @@
                                         <tr>
                                                 <td>{{ $form->name }}</td>
                                                 <td>{{ $form->description }}</td>
-                                                <td>@if($form->status == 'enabled')<span class="label label-success">Enabled</span>
+                                                {{-- the builder saves enabled or disabled; older forms say active --}}
+                                                <td>@if($form->status !== 'disabled')<span class="label label-success">Enabled</span>
                                                 @else
                                                 <span class="label label-danger">Disabled</span>@endif</td>
-                                                <td>
-                                                <a class="btn btn-default btn-sm" href="/form/{{ $form->id }}/edit" role="button">Edit</a>
-
-                                                </td>
+                                                {{-- forms can't be edited in kOS yet, so there is no Edit link --}}
+                                                <td></td>
                                         </tr>
 
                                 @endforeach

@@ -67,15 +67,15 @@ class UsersController extends Controller
     {
 
         // See if we have an form designated as a new user application and redirect if needed
-        $form = Form::where('special_form', 'new_user_app')->first();
+        $form = Form::where('special_form', 'new_user_app')->where('status', '!=', 'disabled')->first();
         if ($form != null) {
             \Session::flash('skip_individual_errors', 1);
             $form_fields = json_decode($form->fields);
 
             return view('forms.show', compact('form', 'form_fields'));
-        } else {
-            $page_title = 'Membership Application';
         }
+
+        return redirect('/')->with('error', 'No membership application form is open.');
     }
 
     /**
