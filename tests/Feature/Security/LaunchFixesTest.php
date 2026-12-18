@@ -26,6 +26,7 @@ use Tests\TestCase;
  *     email or name is already in use, and which record a returning former member re-uses.
  *  4. Member directory and profiles. Members see each other's names, photos and teams, not email
  *     addresses, and only for the people in the directory.
+ *  5. Status order. When two status changes share an effective date, the one entered last counts.
  */
 final class LaunchFixesTest extends TestCase
 {
@@ -301,6 +302,32 @@ final class LaunchFixesTest extends TestCase
 
         $this->actingAs($this->member([['users', 'manage']]))->get("/members/{$applicant->id}/profile")->assertOk()->assertSee($applicant->email);
         $this->actingAs($suspended)->get("/members/{$suspended->id}/profile")->assertOk();
+    }
+
+    /*
+     * 5. Status order
+     */
+
+    /**
+     * A member is suspended and reinstated on the same day. Both changes have the same effective
+     * date, so the one entered last must count.
+     *
+     * Expects: the member's current and last status are active, and the nightly job leaves them
+     * active.
+     */
+    public function test_the_status_change_entered_last_counts_when_two_share_a_date(): void
+    {
+        $member = $this->member();
+        $today = now()->startOfDay();
+        UserStatus::query()->create(['user_id' => $member->id, 'status' => 'suspended', 'updated_by' => 0, 'created_at' => $today]);
+        UserStatus::query()->create(['user_id' => $member->id, 'status' => 'active', 'updated_by' => 0, 'created_at' => $today]);
+
+        $this->assertSame('active', $member->current_status()->first()->status);
+        $this->assertSame('active', $member->last_status()->first()->status);
+
+        $member->update(['status' => 'suspended']);
+        $this->artisan('process:userstatus')->assertSuccessful();
+        $this->assertSame('active', $member->fresh()->status);
     }
 
     /**
