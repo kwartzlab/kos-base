@@ -53,7 +53,8 @@ use Tests\TestCase;
  * 12. Proxies. Behind a proxy that handles HTTPS, kOS believes the proxy's "this was HTTPS"
  *     header only from the proxy addresses listed in TRUSTED_PROXIES.
  * 13. Team pages. A trainer or maintainer role for the whole team (not one tool) shows on the
- *     team pages like any other role.
+ *     team pages like any other role. Saving the team edit page changes only the roles of the
+ *     people it lists (active members).
  */
 final class LaunchFixesTest extends TestCase
 {
@@ -617,6 +618,40 @@ final class LaunchFixesTest extends TestCase
         $this->actingAs($maintainer)->get('/teams')->assertOk()->assertSee('Woodshop');
         $this->actingAs($maintainer)->get("/teams/{$team->id}/dashboard")->assertOk();
         $this->actingAs($this->member([['teams', 'manage']]))->get('/teams/manage')->assertOk();
+    }
+
+    /**
+     * The team edit page lists only active members, so it can't show who else holds a role:
+     * members on hiatus, suspended or former members. Saving it must leave their roles alone.
+     *
+     * Expects: after the lead saves the subject-expert list with one active member added, the
+     * hiatus, suspended and former members are still subject experts; an active member left off
+     * the list is removed, as before.
+     */
+    public function test_saving_a_team_keeps_the_roles_of_people_the_page_does_not_list(): void
+    {
+        $team = Team::create(['name' => 'Woodshop', 'description' => 'Wood tools']);
+        $lead = $this->member();
+        TeamAssignment::query()->create(['user_id' => $lead->id, 'team_id' => $team->id, 'team_role' => 'lead', 'gatekeeper_id' => 0, 'status' => 'active']);
+        $unlisted = [];
+        foreach ([UserStatus::STATUS_HIATUS, UserStatus::STATUS_SUSPENDED, UserStatus::STATUS_INACTIVE] as $status) {
+            $unlisted[$status] = $this->member(status: $status);
+        }
+        $droppedActive = $this->member();
+        foreach ([...array_values($unlisted), $droppedActive] as $person) {
+            TeamAssignment::query()->create(['user_id' => $person->id, 'team_id' => $team->id, 'team_role' => 'sme', 'gatekeeper_id' => 0, 'status' => 'active']);
+        }
+        $added = $this->member();
+
+        $this->actingAs($lead)->put("/teams/{$team->id}", ['name' => 'Woodshop', 'description' => 'Wood tools', 'sme' => [$added->id]])
+            ->assertRedirect("/teams/{$team->id}/edit");
+
+        $experts = TeamAssignment::query()->where(['team_id' => $team->id, 'team_role' => 'sme'])->pluck('user_id')->all();
+        foreach ($unlisted as $status => $person) {
+            $this->assertContains($person->id, $experts, "the {$status} member's role was removed");
+        }
+        $this->assertContains($added->id, $experts);
+        $this->assertNotContains($droppedActive->id, $experts);
     }
 
     /**
