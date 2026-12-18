@@ -1,0 +1,175 @@
+<?php
+
+namespace Tests\Feature\Security;
+
+use App\Models\Gatekeeper;
+use App\Models\Role;
+use App\Models\RolePermission;
+use App\Models\Team;
+use App\Models\User;
+use App\Models\UserRole;
+use App\Models\UserStatus;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Rules checked before the move to the new production server.
+ *
+ *  1. Roles. Only a superuser opens or changes the Superuser role. Nobody else adds themselves
+ *     to a role or changes a role they hold.
+ */
+final class LaunchFixesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Role id 1 is the superuser role; claim it so the roles these tests create never get it.
+        $role = new Role(['name' => 'Superuser', 'description' => '']);
+        $role->id = 1;
+        $role->save();
+    }
+
+    /*
+     * 1. Roles
+     */
+
+    /**
+     * A role manager adding themselves to a role would give themselves whatever that role allows.
+     *
+     * Expects: 403, and no new role assignment.
+     */
+    public function test_a_role_manager_cannot_add_themselves_to_a_role(): void
+    {
+        $manager = $this->member([['roles', 'manage']]);
+        $board = $this->role('Board', [['users', 'manage']]);
+
+        $this->actingAs($manager)->post("/roles/{$board->id}/add_user", ['assign-user' => $manager->id])->assertForbidden();
+
+        $this->assertFalse(UserRole::query()->where(['user_id' => $manager->id, 'role_id' => $board->id])->exists());
+    }
+
+    /**
+     * The Superuser role passes every permission check, so only a superuser may change who has it
+     * or open it.
+     *
+     * Expects: 403 for opening, saving, adding someone to and removing someone from role 1, and
+     * nothing changes.
+     */
+    public function test_a_role_manager_cannot_touch_the_superuser_role(): void
+    {
+        $manager = $this->member([['roles', 'manage']]);
+        $other = $this->member();
+        $superuser = $this->superuser();
+        $this->superuser();
+
+        $this->actingAs($manager)->get('/roles/1/edit')->assertForbidden();
+        $this->actingAs($manager)->put('/roles/1', ['name' => 'Renamed'])->assertForbidden();
+        $this->actingAs($manager)->post('/roles/1/add_user', ['assign-user' => $other->id])->assertForbidden();
+        $this->actingAs($manager)->get("/roles/1/remove_user/{$superuser->id}")->assertForbidden();
+
+        $this->assertSame('Superuser', Role::query()->find(1)->name);
+        $this->assertFalse(UserRole::query()->where(['user_id' => $other->id, 'role_id' => 1])->exists());
+        $this->assertTrue(UserRole::query()->where(['user_id' => $superuser->id, 'role_id' => 1])->exists());
+    }
+
+    /**
+     * Changing the permissions of a role you hold is the same as granting them to yourself.
+     *
+     * Expects: 403, and the role keeps only the permissions it had.
+     */
+    public function test_a_role_manager_cannot_change_a_role_they_hold(): void
+    {
+        $manager = $this->member([['roles', 'manage']]);
+        $own = UserRole::query()->where('user_id', $manager->id)->first()->role_id;
+
+        $this->actingAs($manager)->put("/roles/{$own}", [
+            'name' => 'Role managers',
+            'acl-attributes' => ["{'roles':'manage'}", "{'users':'manage'}"],
+        ])->assertForbidden();
+
+        $this->assertFalse(RolePermission::query()->where(['role_id' => $own, 'object' => 'users'])->exists());
+    }
+
+    /**
+     * Guards against locking role managers out of their real job.
+     *
+     * Expects: a role manager can add another member to an ordinary role and change a role they
+     * don't hold.
+     */
+    public function test_a_role_manager_can_still_manage_other_peoples_roles(): void
+    {
+        $manager = $this->member([['roles', 'manage']]);
+        $other = $this->member();
+        $trainers = $this->role('Trainer coordinators', [['teams', 'manage']]);
+
+        $this->actingAs($manager)->post("/roles/{$trainers->id}/add_user", ['assign-user' => $other->id])->assertRedirect("/roles/{$trainers->id}/edit");
+        $this->actingAs($manager)->put("/roles/{$trainers->id}", ['name' => 'Training leads', 'acl-attributes' => ["{'teams':'manage'}"]])->assertRedirect("/roles/{$trainers->id}/edit");
+
+        $this->assertTrue(UserRole::query()->where(['user_id' => $other->id, 'role_id' => $trainers->id])->exists());
+        $this->assertSame('Training leads', $trainers->fresh()->name);
+    }
+
+    /**
+     * A superuser can still manage the Superuser role, including adding a second superuser.
+     *
+     * Expects: the page opens and the new superuser is added.
+     */
+    public function test_a_superuser_can_still_manage_the_superuser_role(): void
+    {
+        $superuser = $this->superuser();
+        $other = $this->member();
+
+        $this->actingAs($superuser)->get('/roles/1/edit')->assertOk();
+        $this->actingAs($superuser)->post('/roles/1/add_user', ['assign-user' => $other->id])->assertRedirect('/roles/1/edit');
+
+        $this->assertTrue(UserRole::query()->where(['user_id' => $other->id, 'role_id' => 1])->exists());
+    }
+
+    /**
+     * @param  array<int, array{0: string, 1: string}>  $permissions  [object, operation] pairs granted through one role.
+     */
+    private function member(array $permissions = [], string $status = UserStatus::STATUS_ACTIVE): User
+    {
+        $user = User::factory()->create(['status' => $status]);
+        // Everyone was active once; the profile header shows the date they joined.
+        UserStatus::query()->create(['user_id' => $user->id, 'status' => 'active', 'updated_by' => 0, 'created_at' => now()->subYear()]);
+        if ($status !== UserStatus::STATUS_ACTIVE) {
+            UserStatus::query()->create(['user_id' => $user->id, 'status' => $status, 'updated_by' => 0, 'created_at' => now()->subMonth()]);
+        }
+
+        if ($permissions) {
+            UserRole::query()->create(['user_id' => $user->id, 'role_id' => $this->role('role-'.$user->id, $permissions)->id]);
+        }
+
+        return $user;
+    }
+
+    /**
+     * @param  array<int, array{0: string, 1: string}>  $permissions
+     */
+    private function role(string $name, array $permissions): Role
+    {
+        $role = Role::query()->create(['name' => $name, 'description' => '']);
+        foreach ($permissions as [$object, $operation]) {
+            RolePermission::query()->create(['role_id' => $role->id, 'object' => $object, 'operation' => $operation]);
+        }
+
+        return $role;
+    }
+
+    private function superuser(): User
+    {
+        $user = $this->member();
+        UserRole::query()->create(['user_id' => $user->id, 'role_id' => 1]);
+
+        return $user;
+    }
+
+    private function tool(): Gatekeeper
+    {
+        return Gatekeeper::factory()->create(['team_id' => Team::create(['name' => 'Woodshop', 'description' => 'Wood tools'])->id]);
+    }
+}

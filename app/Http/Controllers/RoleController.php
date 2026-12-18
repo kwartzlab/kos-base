@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\UserRole;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -96,6 +97,7 @@ class RoleController extends Controller
     public function edit($id): View
     {
         $role = Role::findOrFail($id);
+        $this->authorize_change($role);
 
         $acl_permissions = $role->permissions()->get()->toArray();
 
@@ -136,6 +138,9 @@ class RoleController extends Controller
     {
         // load existing record and update
         $acl_role = Role::findOrFail($id);
+        $this->authorize_change($acl_role);
+        // saving a role you hold would grant yourself its new permissions
+        abort_if(Auth::user()->has_role($acl_role->id) && ! Auth::user()->is_superuser(), 403);
 
         $request->validate([
             'name' => 'required',
@@ -220,8 +225,11 @@ class RoleController extends Controller
     // post new trainer to gatekeeper
     public function add_user($role_id): RedirectResponse
     {
-        Role::findOrFail($role_id);
+        $this->authorize_change(Role::findOrFail($role_id));
         request()->validate(['assign-user' => 'required|exists:users,id']);
+
+        // nobody grants themselves a role, except a superuser, who already passes every check
+        abort_if(request('assign-user') == Auth::id() && ! Auth::user()->is_superuser(), 403);
 
         // make sure trainer isn't already in there
 
@@ -246,7 +254,7 @@ class RoleController extends Controller
     // delete trainer from gatekeeper
     public function remove_user($role_id, $user_id): RedirectResponse
     {
-        Role::findOrFail($role_id);
+        $this->authorize_change(Role::findOrFail($role_id));
         // one model, deleted on its own, so the removal is written to the audit log
         $assigned_user = UserRole::where(['user_id' => $user_id, 'role_id' => $role_id])->firstOrFail();
 
@@ -265,5 +273,14 @@ class RoleController extends Controller
         $message = 'User removed successfully.';
 
         return redirect('/roles/'.$role_id.'/edit')->with('success', $message);
+    }
+
+    /*
+     * Only a superuser may open or change the Superuser role (role 1), because it passes every
+     * permission check. Anyone else gets a 403.
+     */
+    private function authorize_change(Role $role): void
+    {
+        abort_if($role->id == 1 && ! Auth::user()->is_superuser(), 403);
     }
 }
