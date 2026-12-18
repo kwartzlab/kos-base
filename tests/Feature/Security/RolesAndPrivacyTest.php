@@ -7,7 +7,9 @@ use App\Models\RolePermission;
 use App\Models\User;
 use App\Models\UserRole;
 use App\Models\UserStatus;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 /**
@@ -15,6 +17,8 @@ use Tests\TestCase;
  *
  *  1. Roles. Only a superuser opens or changes the Superuser role. Nobody else adds themselves to
  *     a role or changes a role they hold.
+ *  2. Password reset. The reset page gives the same answer whether or not an email address has an
+ *     account.
  */
 final class RolesAndPrivacyTest extends TestCase
 {
@@ -120,6 +124,72 @@ final class RolesAndPrivacyTest extends TestCase
         $this->actingAs($superuser)->post('/roles/1/add_user', ['assign-user' => $other->id])->assertRedirect('/roles/1/edit');
 
         $this->assertTrue(UserRole::query()->where(['user_id' => $other->id, 'role_id' => 1])->exists());
+    }
+
+    /**
+     * Someone typing addresses into the reset page must not learn which ones have an account.
+     *
+     * Expects: the same message and no error for a known and an unknown address, and a reset
+     * email only for the known one.
+     */
+    public function test_the_reset_page_answers_the_same_for_a_known_and_an_unknown_email(): void
+    {
+        Notification::fake();
+        $member = $this->member();
+
+        $known = $this->from('/password/reset')->post('/password/email', ['email' => $member->email]);
+        $unknown = $this->from('/password/reset')->post('/password/email', ['email' => 'nobody@example.org']);
+
+        $known->assertRedirect('/password/reset')->assertSessionHasNoErrors();
+        $unknown->assertRedirect('/password/reset')->assertSessionHasNoErrors();
+        $this->assertNotEmpty($known->getSession()->get('status'));
+        $this->assertSame($known->getSession()->get('status'), $unknown->getSession()->get('status'));
+        Notification::assertSentTo($member, ResetPassword::class);
+        Notification::assertCount(1);
+    }
+
+    /**
+     * The mail server is down when someone asks for a reset link.
+     *
+     * Why: only a known address gets an email, so an error page would show who has an account.
+     *
+     * Expects: the usual answer.
+     */
+    public function test_the_reset_page_answers_the_same_when_the_email_cannot_be_sent(): void
+    {
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1]);
+
+        $known = $this->from('/password/reset')->post('/password/email', ['email' => $this->member()->email])->assertRedirect('/password/reset');
+        $answer = $known->getSession()->get('status');
+        $unknown = $this->from('/password/reset')->post('/password/email', ['email' => 'nobody@example.org'])->assertRedirect('/password/reset');
+
+        $this->assertNotNull($answer);
+        $this->assertSame($answer, $unknown->getSession()->get('status'));
+    }
+
+    /**
+     * The page that sets the new password also asks for an email address. Someone without a valid
+     * link tries it with a member's address, then with one nobody has.
+     *
+     * Expects: the same error for both, as a page and as JSON, and the member's password unchanged.
+     */
+    public function test_setting_a_new_password_without_a_valid_link_answers_the_same_for_every_email(): void
+    {
+        $member = $this->member();
+        $password = $member->password;
+        $try = ['token' => 'made-up', 'password' => 'a-long-new-password', 'password_confirmation' => 'a-long-new-password'];
+        $answers = [];
+
+        foreach (['known' => $member->email, 'unknown' => 'nobody@example.org'] as $who => $email) {
+            $page = $this->from('/password/reset/made-up')->post('/password/reset', $try + ['email' => $email])->assertSessionHasErrors('email');
+            $answers[$who] = [
+                $page->getSession()->get('errors')->first('email'),
+                $this->postJson('/password/reset', $try + ['email' => $email])->assertUnprocessable()->json(),
+            ];
+        }
+
+        $this->assertSame($answers['known'], $answers['unknown']);
+        $this->assertSame($password, $member->fresh()->password);
     }
 
     /**
