@@ -24,7 +24,7 @@ class UserFlagRemove extends Command
     /**
      * Execute the console command.
      */
-    public function handle(): void
+    public function handle(): int
     {
 
         // ensure user flag is defined in kos config
@@ -37,12 +37,14 @@ class UserFlagRemove extends Command
                     // remove flag
                     if ($user->flags->contains('flag', $this->argument('flag'))) {
                         $this->info('Removing flag *'.$this->argument('flag').'* for '.$user->get_name());
-                        $user->flags()->where('flag', $this->argument('flag'))->delete();
+                        $user->flags()->where('flag', $this->argument('flag'))->get()->each->delete();
                     } else {
                         $this->info('Removing flag *'.$this->argument('flag').'* for '.$user->get_name().' - not set, skipping');
                     }
                 } else {
                     $this->error('No user found with email address '.$this->option('email'));
+
+                    return self::FAILURE;
                 }
             } else {                                        // all users
 
@@ -55,7 +57,7 @@ class UserFlagRemove extends Command
                         // skip if flag already exists
                         if ($user->flags->contains('flag', $this->argument('flag'))) {
                             $this->info('Removing flag *'.$this->argument('flag').'* for '.$user->get_name());
-                            $user->flags()->where('flag', $this->argument('flag'))->delete();
+                            $user->flags()->where('flag', $this->argument('flag'))->get()->each->delete();
                         } else {
                             $this->info('Removing flag *'.$this->argument('flag').'* for '.$user->get_name().' - not set, skipping');
                         }
@@ -64,6 +66,10 @@ class UserFlagRemove extends Command
             }
         } else {
             $this->error('Unknown user flag: '.$this->argument('flag'));
+
+            return self::FAILURE;
         }
+
+        return self::SUCCESS;
     }
 }

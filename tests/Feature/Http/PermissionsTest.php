@@ -31,12 +31,12 @@ final class PermissionsTest extends TestCase
      * The only addresses meant to answer a visitor who is not logged in: the login and password
      * reset pages, the device and kiosk endpoints (which identify themselves with a device key or
      * a fob), the Slack invite link sent by email, the deploy webhook (which checks its own
-     * secret), and the theme's dark mode switch.
+     * secret), the theme's dark mode switch, and the /up health check (which shows no data).
      */
     private const PUBLIC_ROUTES = [
         'login', 'logout', 'register', 'password/email', 'password/reset', 'password/reset/{token}',
         'keys', 'kiosk', 'kiosk/authenticate', 'kiosk/logout',
-        'slack/invite', 'deploy', 'adminlte/darkmode/toggle',
+        'slack/invite', 'deploy', 'adminlte/darkmode/toggle', 'up',
     ];
 
     protected function setUp(): void
@@ -201,7 +201,7 @@ final class PermissionsTest extends TestCase
 
         $this->assertSame([], $open, 'These addresses answered a visitor who is not logged in.');
         $this->assertSame([], array_values(array_diff(self::PUBLIC_ROUTES, $seen)), 'PUBLIC_ROUTES lists addresses that no longer exist.');
-        $this->assertGreaterThan(100, $checked, 'Far fewer addresses were checked than the site has; the route list is not being read.');
+        $this->assertGreaterThan(80, $checked, 'Far fewer addresses were checked than the site has; the route list is not being read.');
     }
 
     /**

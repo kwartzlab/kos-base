@@ -24,7 +24,7 @@ class GenerateMemberID extends Command
     /**
      * Execute the console command.
      */
-    public function handle(): void
+    public function handle(): int
     {
         $this->info('Generating membership IDs');
 
@@ -38,5 +38,7 @@ class GenerateMemberID extends Command
             $user->save();
             $member_id++;
         }
+
+        return self::SUCCESS;
     }
 }
