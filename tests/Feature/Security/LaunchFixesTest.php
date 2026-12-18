@@ -3,11 +3,13 @@
 namespace Tests\Feature\Security;
 
 use App\Models\Gatekeeper;
+use App\Models\Key;
 use App\Models\Role;
 use App\Models\RolePermission;
 use App\Models\Team;
 use App\Models\TeamRequest;
 use App\Models\User;
+use App\Models\UserFlag;
 use App\Models\UserRole;
 use App\Models\UserStatus;
 use App\Services\Slack\KosBot;
@@ -38,6 +40,8 @@ use Tests\TestCase;
  *  7. Training requests. Members asking for and cancelling training is turned off until it is
  *     finished; trainers still work through the requests already in the database.
  *  8. Member numbers. A new applicant gets a member number nobody else has.
+ *  9. Kiosk sign-in. A fob signs in at the kiosk only for an active member whose keys aren't
+ *     disabled, and the kiosk limits how many fobs can be tried in a minute.
  */
 final class LaunchFixesTest extends TestCase
 {
@@ -449,6 +453,47 @@ final class LaunchFixesTest extends TestCase
         ])->assertSessionHasNoErrors()->assertRedirect();
 
         $this->assertSame($free, (int) User::query()->where('email', 'new.applicant@example.org')->value('member_id'));
+    }
+
+    /*
+     * 9. Kiosk sign-in
+     */
+
+    /**
+     * A member whose keys are disabled can't open the doors with their fob, so it mustn't sign
+     * them in at the kiosk either.
+     *
+     * Expects: not signed in, and the kiosk shows Access Denied. An active member with a working
+     * fob is still signed in.
+     */
+    public function test_a_fob_with_disabled_keys_does_not_sign_in_at_the_kiosk(): void
+    {
+        $disabled = $this->member();
+        Key::query()->forceCreate(['user_id' => $disabled->id, 'rfid' => md5('fob-disabled'), 'description' => 'Fob']);
+        UserFlag::query()->create(['user_id' => $disabled->id, 'flag' => UserFlag::FLAG_KEYS_DISABLED]);
+        $working = $this->member();
+        Key::query()->forceCreate(['user_id' => $working->id, 'rfid' => md5('fob-working'), 'description' => 'Fob']);
+
+        $this->post('/kiosk/authenticate', ['rfid' => 'fob-disabled'])->assertOk()->assertSee('Access Denied');
+        $this->assertGuest();
+
+        $this->post('/kiosk/authenticate', ['rfid' => 'fob-working'])->assertRedirect('/kiosk');
+        $this->assertAuthenticatedAs($working);
+    }
+
+    /**
+     * Each try at the kiosk is a guess at a fob number, so only a limited number are allowed in a
+     * minute. A queue of members signing in stays well under it.
+     *
+     * Expects: the first 20 tries in a minute are answered; the 21st is refused with 429.
+     */
+    public function test_the_kiosk_limits_tries_per_minute(): void
+    {
+        for ($i = 1; $i <= 20; $i++) {
+            $this->post('/kiosk/authenticate', ['rfid' => "guess-{$i}"])->assertOk();
+        }
+
+        $this->post('/kiosk/authenticate', ['rfid' => 'guess-21'])->assertStatus(429);
     }
 
     /**
