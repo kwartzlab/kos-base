@@ -9,7 +9,9 @@ use App\Models\Team;
 use App\Models\User;
 use App\Models\UserRole;
 use App\Models\UserStatus;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 /**
@@ -17,6 +19,8 @@ use Tests\TestCase;
  *
  *  1. Roles. Only a superuser opens or changes the Superuser role. Nobody else adds themselves
  *     to a role or changes a role they hold.
+ *  2. Password reset. The reset page gives the same answer whether or not an email address has
+ *     an account.
  */
 final class LaunchFixesTest extends TestCase
 {
@@ -126,6 +130,32 @@ final class LaunchFixesTest extends TestCase
         $this->actingAs($superuser)->post('/roles/1/add_user', ['assign-user' => $other->id])->assertRedirect('/roles/1/edit');
 
         $this->assertTrue(UserRole::query()->where(['user_id' => $other->id, 'role_id' => 1])->exists());
+    }
+
+    /*
+     * 2. Password reset
+     */
+
+    /**
+     * Someone typing addresses into the reset page must not learn which ones have an account.
+     *
+     * Expects: the same message and no error for a known and an unknown address, and a reset
+     * email only for the known one.
+     */
+    public function test_the_reset_page_answers_the_same_for_a_known_and_an_unknown_email(): void
+    {
+        Notification::fake();
+        $member = $this->member();
+
+        $known = $this->from('/password/reset')->post('/password/email', ['email' => $member->email]);
+        $unknown = $this->from('/password/reset')->post('/password/email', ['email' => 'nobody@example.org']);
+
+        $known->assertRedirect('/password/reset')->assertSessionHasNoErrors();
+        $unknown->assertRedirect('/password/reset')->assertSessionHasNoErrors();
+        $this->assertNotEmpty($known->getSession()->get('status'));
+        $this->assertSame($known->getSession()->get('status'), $unknown->getSession()->get('status'));
+        Notification::assertSentTo($member, ResetPassword::class);
+        Notification::assertCount(1);
     }
 
     /**
