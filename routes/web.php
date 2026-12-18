@@ -119,8 +119,8 @@ Route::middleware(['auth'])->group(function () {
 // Teams routes
 Route::middleware(['auth'])->group(function () {
     Route::get('/teams/manage', [TeamsController::class, 'manage']);
-    Route::get('/teams/training', [TeamsController::class, 'training']);
-    Route::get('/teams/training_request/{gatekeeper}', [TeamsController::class, 'training_request']);
+    // Members asking for training was never finished and is turned off; trainers still work
+    // through the requests already in the database. See TeamsController::training_request.
     Route::get('/teams/training_cancel/{request_id}', [TeamsController::class, 'training_cancel']);
     Route::post('/teams/training_pass/{request_id}', [TeamsController::class, 'training_pass']);
     Route::post('/teams/training_fail/{request_id}', [TeamsController::class, 'training_fail']);

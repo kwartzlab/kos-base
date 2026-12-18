@@ -74,6 +74,9 @@ class TeamsController extends Controller
 
     /**
      * Send training requests & view past requests
+     *
+     * Not reachable: members asking for training is turned off until the training request
+     * feature is finished. training() and training_request() have no routes.
      */
     public function training(): View
     {
@@ -144,8 +147,9 @@ class TeamsController extends Controller
     {
         $training_request = TeamRequest::findOrFail($request_id);
 
-        // ensure it's the user's request (or is a trainer for the gatekeeper)
-        if (($training_request->user_id == \Auth::user()->id) || ($this->is_trainer_for_request($training_request))) {
+        // only a trainer for the gatekeeper; members cancelling their own requests is turned off
+        // with the rest of member training requests
+        if ($this->is_trainer_for_request($training_request)) {
             $training_request->status = 'cancelled';
             $training_request->save();
 
