@@ -24,7 +24,7 @@ class UserFlagList extends Command
     /**
      * Execute the console command.
      */
-    public function handle(): void
+    public function handle(): int
     {
         if ($this->option('email')) {                   // specific user
             // lookup email address
@@ -42,6 +42,8 @@ class UserFlagList extends Command
                 }
             } else {
                 $this->error('No user found with email address '.$this->option('email'));
+
+                return self::FAILURE;
             }
         } else {                                        // all users
             $this->info('Showing flags for all users...');
@@ -61,5 +63,7 @@ class UserFlagList extends Command
                 }
             }
         }
+
+        return self::SUCCESS;
     }
 }

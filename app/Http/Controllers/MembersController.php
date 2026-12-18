@@ -9,6 +9,7 @@ use App\Models\UserSocial;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -30,10 +31,7 @@ class MembersController extends Controller
     // lists users with specific skill set
     public function skill($skill_id)
     {
-        $skill = UserSkill::find($skill_id);
-        if ($skill == null) {
-            return redirect('/members/')->with('info', 'Unknown Skill.');
-        }
+        $skill = UserSkill::findOrFail($skill_id);
 
         return view('members.skill', compact('skill'));
     }
@@ -61,6 +59,7 @@ class MembersController extends Controller
     /**
      * Display the specified resource.
      *
+     * @param  int  $id
      * @return Response
      */
     public function show($id)
@@ -70,10 +69,12 @@ class MembersController extends Controller
 
     /**
      * Show the form for editing the specified resource.
+     *
+     * @param  int  $id
      */
     public function edit($id): View
     {
-        $user = User::find($id);
+        $user = User::findOrFail($id);
 
         if ($id == \Auth::user()->id) {
             $page_title = 'My Profile';
@@ -143,10 +144,12 @@ class MembersController extends Controller
 
     /**
      * Update the specified resource in storage.
+     *
+     * @param  int  $id
      */
     public function update(Request $request, $id): RedirectResponse
     {
-        $user = User::find($id);
+        $user = User::findOrFail($id);
 
         $request->validate([
             'email' => 'required|unique:users,email,'.$user->id,
@@ -187,19 +190,28 @@ class MembersController extends Controller
                 }
             }
 
-            // compile certs
+            // compile certs: change only what the form changed, so the audit log shows real changes
+            // (a cert of the same type and name is kept, with its expiry date updated)
             if ($request->input('certs')) {
-                // remove existing records
-                UserCert::where('user_id', $id)->delete();
-                // add form records
-                foreach ($request->input('certs') as $key => $cert) {
-                    $cert_rec = new UserCert([
-                        'type' => $cert['type'],
-                        'name' => $cert['name'],
-                        'expiry_date' => $cert['expiry_date'],
-                    ]);
-                    $user->certs()->save($cert_rec);
-                }
+                DB::transaction(function () use ($request, $user) {
+                    $existing = $user->certs()->get();
+                    $kept = [];
+                    foreach ($request->input('certs') as $cert) {
+                        $match = $existing->first(fn ($rec) => ! in_array($rec->id, $kept) && $rec->type == $cert['type'] && $rec->name == $cert['name']);
+                        if ($match != null) {
+                            $match->expiry_date = $cert['expiry_date'];
+                            $match->save();
+                            $kept[] = $match->id;
+                        } else {
+                            $user->certs()->save(new UserCert([
+                                'type' => $cert['type'],
+                                'name' => $cert['name'],
+                                'expiry_date' => $cert['expiry_date'],
+                            ]));
+                        }
+                    }
+                    $existing->whereNotIn('id', $kept)->each->delete();
+                });
             }
 
             $user->pronouns = $request->input('pronouns');
@@ -231,6 +243,7 @@ class MembersController extends Controller
     /**
      * Remove the specified resource from storage.
      *
+     * @param  int  $id
      * @return Response
      */
     public function destroy($id)

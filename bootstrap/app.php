@@ -2,12 +2,14 @@
 
 use App\Http\Middleware\ApiTokenAuth;
 use App\Http\Middleware\CheckUserStatus;
+use App\Http\Middleware\EnsureSyntheticDataTools;
 use App\Http\Middleware\HttpsProtocol;
 use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\HandleCors;
+use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -15,6 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
+        // Laravel's health check: 200 when the app boots, for deploy checks and uptime monitoring.
+        health: '/up',
         // channels: __DIR__.'/../routes/channels.php',
     )
     ->withMiddleware(function (Middleware $middleware) {
@@ -41,8 +45,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'api_token' => ApiTokenAuth::class,
+            'synthetic-data' => EnsureSyntheticDataTools::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // API clients get errors as JSON, whatever their Accept header says.
+        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api', 'api/*') || $request->expectsJson());
     })->create();

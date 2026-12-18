@@ -2,13 +2,20 @@
 
 namespace App\Providers;
 
+use App\DevSeed\SyntheticDataGuard;
 use App\Models\Model;
 use App\Services\Slack\KosBot;
 use App\Services\Slack\Slack;
 use GuzzleHttp\Client;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use JeroenNoten\LaravelAdminLte\Events\BuildingMenu;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,7 +41,35 @@ class AppServiceProvider extends ServiceProvider
             return new KosBot(app(Slack::class));
         });
 
+        // The API allows 60 requests a minute per token user, or per IP address
+        // (bootstrap/app.php applies it with throttleApi()).
+        RateLimiter::for('api', function (Request $request) {
+            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Record ids in URLs are numbers: /users/abc is "not found", before any controller runs.
+        Route::patterns(array_fill_keys([
+            'auth_id', 'form', 'form_submission', 'form_submission_outbox', 'gatekeeper', 'id', 'key',
+            'member', 'request_id', 'role', 'skill_id', 'team', 'team_id', 'user', 'user_id',
+        ], '[0-9]+'));
+
         $this->bootAuth();
+        $this->bootDevelopmentMenu();
+    }
+
+    // The synthetic data tools join the DEVELOPMENT menu section (config/adminlte.php) only where
+    // the synthetic data guard's environment checks pass, so production never lists them.
+    public function bootDevelopmentMenu(): void
+    {
+        if (! SyntheticDataGuard::environmentAllows()) {
+            return;
+        }
+        Event::listen(BuildingMenu::class, function (BuildingMenu $event) {
+            $event->menu->add(
+                ['text' => 'Generate data', 'url' => '/dev/generate', 'icon' => 'fas fa-seedling fa-fw', 'can' => 'dev-tools'],
+                ['text' => 'Roll back data', 'url' => '/dev/rollback', 'icon' => 'fas fa-history fa-fw', 'can' => 'dev-tools'],
+            );
+        });
     }
 
     public function register(): void
@@ -95,6 +130,12 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Returns true if user holds any of the manage- roles
+        // Developer tools (the DEVELOPMENT menu, /devinfo): a role permission, so developers can be
+        // given them without being made superusers.
+        Gate::define('dev-tools', function ($user) {
+            return $user->is_allowed('dev', 'tools');
+        });
+
         Gate::define('does-admin', function ($user) {
             if (Auth::user()->is_allowed('roles', 'manage')) {
                 return true;

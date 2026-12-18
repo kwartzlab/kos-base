@@ -1,0 +1,6 @@
+# Commits that only change formatting, so blame shows who last changed the code itself.
+# GitHub reads this file by itself. To use it on your own machine, run once:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format the codebase with Pint (#154)
+16f97fb8aaa0580759d0c7343dbacc9a154845b9
