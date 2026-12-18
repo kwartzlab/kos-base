@@ -9,8 +9,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Only active members and members on hiatus stay logged in. Anyone else is logged out on their
- * next page load, so a status change takes effect immediately.
+ * Active, hiatus and suspended members stay logged in. Anyone else is logged out on their next
+ * page load, so a status change takes effect immediately.
+ *
+ * Hiatus and suspended members use kOS normally for now; who can do what is to be revisited
+ * after the move to the new server.
  */
 final class CheckUserStatusTest extends TestCase
 {
@@ -20,20 +23,19 @@ final class CheckUserStatusTest extends TestCase
     {
         return [
             'inactive' => ['inactive'],
-            'suspended' => ['suspended'],
             'terminated' => ['terminated'],
             'applicant' => ['applicant'],
         ];
     }
 
     /**
-     * A member who is suspended or leaves while logged in must lose access straight away, not when
+     * A member who leaves or is removed while logged in must lose access straight away, not when
      * their session happens to expire.
      *
      * Expects: their next page redirects to /login with "Your account is no longer active." and they
      * are logged out.
-     * Edge cases: inactive, suspended, terminated, and applicant (an applicant account must not get
-     * into the members' area either).
+     * Edge cases: inactive, terminated, and applicant (an applicant account must not get into the
+     * members' area either).
      */
     #[DataProvider('provideLoggedOutStatuses')]
     public function test_a_member_who_is_no_longer_active_is_logged_out(string $status): void
@@ -55,6 +57,17 @@ final class CheckUserStatusTest extends TestCase
     public function test_a_member_on_hiatus_stays_logged_in(): void
     {
         $this->actingAs($this->member('hiatus'))->get('/dashboard')->assertOk();
+        $this->assertAuthenticated();
+    }
+
+    /**
+     * A suspended member keeps website access; only their keys stop (see KeysControllerTest).
+     *
+     * Expects: the dashboard loads and they stay logged in.
+     */
+    public function test_a_suspended_member_stays_logged_in(): void
+    {
+        $this->actingAs($this->member('suspended'))->get('/dashboard')->assertOk();
         $this->assertAuthenticated();
     }
 
