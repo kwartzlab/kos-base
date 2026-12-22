@@ -34,6 +34,7 @@ class TrainingController extends Controller
     /**
      * Display the specified resource.
      *
+     * @param  int  $id
      * @return Response
      */
     public function show($id)
@@ -44,6 +45,7 @@ class TrainingController extends Controller
     /**
      * Show the form for editing the specified resource.
      *
+     * @param  int  $id
      * @return Response
      */
     public function edit($id) {}
@@ -51,6 +53,7 @@ class TrainingController extends Controller
     /**
      * Update the specified resource in storage.
      *
+     * @param  int  $id
      * @return Response
      */
     public function update(Request $request, $id)
@@ -61,6 +64,7 @@ class TrainingController extends Controller
     /**
      * Remove the specified resource from storage.
      *
+     * @param  int  $id
      * @return Response
      */
     public function destroy($gatekeeper_id, $id) {}
