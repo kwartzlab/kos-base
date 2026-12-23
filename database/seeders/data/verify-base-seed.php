@@ -70,9 +70,11 @@ foreach ([Role::ROLE_SUPERUSER_NAME, Role::ROLE_KEY_FOB_ASSIGNER_NAME, Role::ROL
     $check("someone holds $r", $holders($r) > 0, (string) $holders($r));
 }
 
-$hannah = User::find(1);
-$check('Hannah Brooks (the default testing persona) has the developer tools and is not a superuser',
-    $holders('Developers') === 1 && $hannah->is_allowed('dev', 'tools') && ! $hannah->is_superuser());
+$jane = User::find(1);
+$check('Jane Sagan (the default testing persona) has the developer tools and is not a superuser',
+    $holders('Developers') === 1 && $jane->is_allowed('dev', 'tools') && ! $jane->is_superuser());
+$check('John Perry is the only superuser',
+    $holders(Role::ROLE_SUPERUSER_NAME) === 1 && User::find(4)->is_superuser());
 
 $users = User::orderBy('id')->get();
 $check('founders loaded with their member numbers as ids', $users->count() === count($founders)
@@ -84,7 +86,7 @@ $check('emails are valid and unique', $users->every(fn ($u) => filter_var($u->em
     && $users->pluck('email')->unique()->count() === $users->count());
 $check('password "secret" works and needs no rehash (no hash written to the audit log at login)',
     $users->every(fn ($u) => Hash::check('secret', $u->password) && ! Hash::needsRehash($u->password)));
-$check('preferred names are used for display', User::find(14)->get_name() === 'Dan Kowalski', User::find(14)->get_name());
+$check('preferred names are used for display', User::find(2)->get_name() === 'Kathy Perry', User::find(2)->get_name());
 $check('key fob code 0000000001 belongs to founder 1', DB::table('keys')->where('rfid', md5('0000000001'))->value('user_id') === 1);
 
 $untagged = DB::table('audits')->where(fn ($q) => $q->whereNull('tags')->orWhere('tags', '<>', 'devseed:base'))->count();

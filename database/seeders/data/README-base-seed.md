@@ -44,42 +44,42 @@ the lab up that morning. Every row has the audit entry the app would write, tagg
   without a team would come last). kOS finds doors by their type, never by id. Auth keys are made
   from the seed, so they are the same on every install; IP addresses are `10.0.0.1xx`.
 
-**Hannah Brooks is the default testing persona** (`hannah.brooks@example.com`, password
+**Jane Sagan is the default testing persona** (`jane.sagan@example.com`, password
 `secret`): board chair, and the only holder of the **Developers** role (`[dev] tools`: the
 DEVELOPMENT menu, /devinfo and the synthetic data tools). She is deliberately *not* a superuser,
-so testing as her shows what a real board member sees. Marcus Webb (8) is the superuser.
+so testing as her shows what a real board member sees. John Perry (4) is the only superuser.
 Developers is the one role that is not in production's list.
 
 | # | Founder | Roles | Leads | Trains |
 |---|---|---|---|---|
-| 1 | Hannah Brooks | BoD (chair), Key fob assigners, Developers | Board of Directors | |
-| 2 | Owen Pereira | BoD, Key fob assigners | Communications | |
-| 3 | Mei Lin Zhao | BoD, Key fob assigners, Approved Trainers | | MIG and TIG welders |
-| 4 | Lena Fischer | BoD, Key fob assigners, Approved Trainers | | Wood lathe |
-| 5 | Sam Delacroix | BoD | | |
-| 6 | Ravi Kapoor | BoD (treasurer) | | |
-| 7 | Priya Nair | BoD (secretary) | | |
-| 8 | Marcus Webb | Superusers | IT Team | |
-| 9 | Jun Tanaka | | Electronics Team | |
-| 10 | Elena Petrova | Approved Trainers | Metal Shop | Bridgeport mill, both metal lathes |
-| 11 | Tomás Herrera | Approved Trainers | Wood Shop | Table saw, sander, both jointers |
-| 12 | Grace Oyelaran | Approved Trainers | Laser Team | Both laser cutters |
-| 13 | Aisha Rahman | Approved Trainers | 3D Printing | 3D printers |
-| 14 | Dan (Daniel) Kowalski | Approved Trainers | CNC Routers | Both CNC routers |
-| 15 | Fatima Haddad | Approved Trainers | Textiles | Sewing machine, serger, coverstitch |
-| 16 | Liam O'Connor | Approved Trainers | Blacksmithing | Blacksmithing |
-| 17 | Nadia Bouchard | Approved Trainers | Which Craft Team | Clicker press |
-| 18 | Kwame Mensah | Approved Trainers | Pottery | Kiln, pottery area |
-| 19 | Sofia Rossi | Approved Trainers | Facilities & Consumables | Pallet lift |
-| 20 | Ingrid Larsen | | Storage and Studios | |
-| 21 | Chloe Dubois | | Kitchen | |
-| 22 | Yusuf Demir | Key fob assigners | Events & Engagement | |
-| 23 | Anika Shah | Key fob assigners | Safety | |
-| 24 | Leila Karimi | Bookkeeper | Grant Writing | |
-| 25 | Noah Bergstrom | Approved Trainers | | Walking foot machine, embroidery |
-| 26 | Zoe Martin-Leblanc | Approved Trainers | | CNC mill |
-| 27 | Thanh Nguyen | Approved Trainers | | Stained glass, glass work |
-| 28 | Liv (Olivia) Grant | Approved Trainers | | Lapidary, gold and silver smithing |
+| 1 | Jane Sagan | BoD (chair), Key fob assigners, Developers | Board of Directors | |
+| 2 | Kathy (Katherine) Perry | BoD, Key fob assigners | Communications | |
+| 3 | Zoë Boutin Perry | BoD, Key fob assigners, Approved Trainers | | MIG and TIG welders |
+| 4 | John Perry | BoD, Key fob assigners, Approved Trainers, Superusers | | Wood lathe |
+| 5 | Jared Dirac | BoD | | |
+| 6 | Alan Rosenthal | BoD (treasurer) | | |
+| 7 | Jesse Gonzales | BoD (secretary) | | |
+| 8 | Harry Wilson | | IT Team | |
+| 9 | Ode Abumwe | | Electronics Team | |
+| 10 | Gretchen Trujillo | Approved Trainers | Metal Shop | Bridgeport mill, both metal lathes |
+| 11 | Hafte Sorvalh | Approved Trainers | Wood Shop | Table saw, sander, both jointers |
+| 12 | Rafe Daquin | Approved Trainers | Laser Team | Both laser cutters |
+| 13 | Charles Boutin | Approved Trainers | 3D Printing | 3D printers |
+| 14 | Leon Deak | Approved Trainers | CNC Routers | Both CNC routers |
+| 15 | Tom (Thomas) Jane | Approved Trainers | Textiles | Sewing machine, serger, coverstitch |
+| 16 | Savitri Guntupalli | Approved Trainers | Blacksmithing | Blacksmithing |
+| 17 | Aftab Chengelpet | Approved Trainers | Which Craft Team | Clicker press |
+| 18 | Samuel Rybicki | Approved Trainers | Pottery | Kiln, pottery area |
+| 19 | Danielle Lowen | Approved Trainers | Facilities & Consumables | Pallet lift |
+| 20 | Tarsem Gau | | Storage and Studios | |
+| 21 | Hart Schmidt | | Kitchen | |
+| 22 | Susan Fletcher | Key fob assigners | Events & Engagement | |
+| 23 | Maggie (Margaret) Glenn | Key fob assigners | Safety | |
+| 24 | Manfred Trujillo | Bookkeeper | Grant Writing | |
+| 25 | Jann Kranjic | Approved Trainers | | Walking foot machine, embroidery |
+| 26 | Beata Novik | Approved Trainers | | CNC mill |
+| 27 | Sophia Coloma | Approved Trainers | | Stained glass, glass work |
+| 28 | Liz (Elizabeth) Egan | Approved Trainers | | Lapidary, gold and silver smithing |
 
 The other board members are SMEs on the Board of Directors team. Every trainer is authorized on
 what they train. Who holds what follows the patterns in kwartzlab's own data (see the comment at

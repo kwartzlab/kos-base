@@ -216,11 +216,11 @@ php artisan serve
 
 The base seed's founders are made-up members with named roles, for example:
 
-* `hannah.brooks@example.com`: board chair and Developers role (the default testing persona; not a superuser)
-* `marcus.webb@example.com`: Superusers
-* `yusuf.demir@example.com`: Key fob assigners
-* `leila.karimi@example.com`: Bookkeeper
-* `aisha.rahman@example.com`: Approved Trainers, 3D Printing lead
+* `jane.sagan@example.com`: board chair and Developers role (the default testing persona; not a superuser)
+* `john.perry@example.com`: Superusers (the only one)
+* `susan.fletcher@example.com`: Key fob assigners
+* `manfred.trujillo@example.com`: Bookkeeper
+* `charles.boutin@example.com`: Approved Trainers, 3D Printing lead
 
 Every founder's password is `secret`. The full list is in `database/seeders/data/README-base-seed.md`.
 
