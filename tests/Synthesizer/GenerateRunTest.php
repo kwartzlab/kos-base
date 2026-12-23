@@ -170,7 +170,7 @@ final class GenerateRunTest extends TestCase
     // Founder 1 exists in every test here (the base seed is loaded).
     public function test_the_base_seed_loads(): void
     {
-        $this->assertSame('hannah.brooks@example.com', User::query()->find(1)->email);
+        $this->assertSame('jane.sagan@example.com', User::query()->find(1)->email);
         $this->assertSame(28, DB::table('users')->count());
     }
 }

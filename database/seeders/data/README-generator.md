@@ -8,15 +8,15 @@ through the app's own models, so every table and the audit log look as the app w
 Each run prints a log of what happened, in time order:
 
 ```
-2025-10-03 19:50  Aisha Rahman starts a kiln firing of about 36 hours, timed for the cheaper overnight and weekend electricity
-2025-10-06 14:43  Nadia Bouchard arrives through the Members Entrance to use the laser cutter for about 3 hours
-2025-10-06 19:00  Pottery night in the pottery studio, hosted by Kwame Mensah and Morris Sanford: 8 more members
+2025-10-03 19:50  Charles Boutin starts a kiln firing of about 36 hours, timed for the cheaper overnight and weekend electricity
+2025-10-06 14:43  Aftab Chengelpet arrives through the Members Entrance to use the laser cutter for about 3 hours
+2025-10-06 19:00  Pottery night in the pottery studio, hosted by Samuel Rybicki and Morris Sanford: 8 more members
 2025-10-07 08:52  Andreane Rutherford asks on Slack to be trained on the Metal Shop (Jewelry) - Gold and Silver Smithing; a trainer volunteers for 2025-10-15
-2025-10-07 18:09  Planned training: Fatima Haddad meets Ima Hills to train them on the Sewing machine Janome P6700 (arranged on Slack)
+2025-10-07 18:09  Planned training: Tom Jane meets Ima Hills to train them on the Sewing machine Janome P6700 (arranged on Slack)
 2025-10-07 18:31  Rosendo Batz arrives through the Members Entrance to help with Tuesday open night
-2025-10-07 18:49  Fatima Haddad authorizes Ima Hills on the Sewing machine Janome P6700
+2025-10-07 18:49  Tom Jane authorizes Ima Hills on the Sewing machine Janome P6700
 2025-10-07 19:42  Interview: Vesta Halvorson (he/him) of Kitchener, interviewed by Caitlyn Hoppe, Branson Becker and Rosendo Batz
-2025-10-07 20:21  Tomás Herrera trains Hollis Ritchie on the Wood Shop - Table Saw (on the spot, while both are in)
+2025-10-07 20:21  Hafte Sorvalh trains Hollis Ritchie on the Wood Shop - Table Saw (on the spot, while both are in)
 2025-10-30 19:18  Group training on the 3D printers: Drake Okuneva trains Destini Grady, Chesley Bashirian, Shawn Durgan and Amely Nader
 ```
 

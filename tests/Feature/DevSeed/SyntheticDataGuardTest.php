@@ -37,7 +37,7 @@ final class SyntheticDataGuardTest extends TestCase
             'synthetic.production_server_hostnames' => [],
             'synthetic.production_databases' => [],
         ]);
-        User::factory()->create(['id' => 1, 'email' => 'hannah.brooks@example.com']);
+        User::factory()->create(['id' => 1, 'email' => 'jane.sagan@example.com']);
         $this->markAsBaseSeed();
     }
 
