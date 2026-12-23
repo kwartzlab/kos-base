@@ -43,10 +43,10 @@ docker run --rm --network "$NETWORK" -e BASE="http://$APP:$PORT" curlimages/curl
             --data-urlencode "email=$1" --data-urlencode "password=secret" "$BASE/login")
         case "$code" in 302*login*|200*) echo "FAIL  login $1 ($code)"; fail=1 ;; *) echo "ok    login $1" ;; esac
     }
-    login hannah.brooks@example.com;  page /dashboard 200 "board chair"; page /users 200 "board chair"; page /gatekeepers 200 "board chair"; page /teams 200 "board chair"; page /devinfo 200 "developer (not superuser)"
-    login marcus.webb@example.com;    page /users 200 "superuser"; page /roles 200 "superuser"
-    login leila.karimi@example.com;   page /users 200 "bookkeeper"; page /gatekeepers/1/edit 302 "bookkeeper (sent away: no gatekeeper rights)"
-    login noah.bergstrom@example.com; page /dashboard 200 "trainer"; page /gatekeepers/28/dashboard 200 "trainer"; page /users 403 "trainer"; page /devinfo 403 "trainer (no developer tools)"
+    login jane.sagan@example.com;     page /dashboard 200 "board chair"; page /users 200 "board chair"; page /gatekeepers 200 "board chair"; page /teams 200 "board chair"; page /devinfo 200 "developer (not superuser)"
+    login john.perry@example.com;     page /users 200 "superuser"; page /roles 200 "superuser"
+    login manfred.trujillo@example.com; page /users 200 "bookkeeper"; page /gatekeepers/1/edit 302 "bookkeeper (sent away: no gatekeeper rights)"
+    login jann.kranjic@example.com;   page /dashboard 200 "trainer"; page /gatekeepers/28/dashboard 200 "trainer"; page /users 403 "trainer"; page /devinfo 403 "trainer (no developer tools)"
     exit $fail
 '
 REHASH=$(docker exec "$DB" mysql -uroot -pverify -N -e "SELECT COUNT(*) FROM kos_base_verify.audits WHERE tags IS NULL" 2>/dev/null)
