@@ -63,7 +63,7 @@ data it finds, counts only.
 - **Easier:**
   - Features that depend on history, swipes, trainings or permissions can be built and tested
     against data that looks like the lab.
-  - The named founders make testing permissions realistic. Hannah Brooks is a board chair with
+  - The named founders make testing permissions realistic. Jane Sagan is a board chair with
     developer tools, not a superuser.
   - Everyone starts from the same data, and the same seed gives the same history.
 - **Harder:**

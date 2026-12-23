@@ -75,7 +75,7 @@ final class SyntheticDataGenerateTest extends TestCase
     {
         $this->app['env'] = 'production';
 
-        $this->actingAs(User::query()->find(8))->get('https://localhost/dev/generate')->assertNotFound();
+        $this->actingAs(User::query()->find(4))->get('https://localhost/dev/generate')->assertNotFound();
     }
 
     /**
@@ -164,12 +164,12 @@ final class SyntheticDataGenerateTest extends TestCase
             ->assertSee('/dev/generate');
     }
 
-    // Founder 1, Hannah Brooks: the base seed's testing persona, a Developer and not a superuser.
+    // Founder 1, Jane Sagan: the base seed's testing persona, a Developer and not a superuser.
     private function developer(): User
     {
-        $hannah = User::query()->find(1);
-        $this->assertTrue($hannah->is_allowed('dev', 'tools') && ! $hannah->is_superuser());
+        $jane = User::query()->find(1);
+        $this->assertTrue($jane->is_allowed('dev', 'tools') && ! $jane->is_superuser());
 
-        return $hannah;
+        return $jane;
     }
 }
