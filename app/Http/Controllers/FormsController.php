@@ -198,6 +198,8 @@ class FormsController extends Controller
     public function show($id)
     {
         $form = Form::findOrFail($id);
+        // a disabled form is answered as if it didn't exist
+        abort_if($form->status === 'disabled', 404);
         \Session::flash('skip_individual_errors', 1);
 
         if ($form != null) {
@@ -236,6 +238,26 @@ class FormsController extends Controller
         }
     }
 
+    /*
+     * A random member number from 1000 to 9999 that nobody has yet (the column is unique).
+     *
+     * TODO 2026-12-18: TurnerCam asks why we are using random numbers in the first place and if the
+     * number space needs to be limited to 8999 options? Investigate if it's related to integrated
+     * things like gatekeeper perhaps.
+     */
+    private function free_member_id(): int
+    {
+        if (User::whereBetween('member_id', [1000, 9999])->count() >= 9000) {
+            throw new \RuntimeException('Every member number from 1000 to 9999 is taken.');
+        }
+
+        do {
+            $member_id = random_int(1000, 9999);
+        } while (User::where('member_id', $member_id)->exists());
+
+        return $member_id;
+    }
+
     private function generate_random_password()
     {
         $characters = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()_+-=';
@@ -250,7 +272,7 @@ class FormsController extends Controller
     }
 
     // statuses whose record a returning applicant may re-use
-    private const RETURNING_APPLICANT_STATUSES = [
+    public const RETURNING_APPLICANT_STATUSES = [
         UserStatus::STATUS_INACTIVE,
         UserStatus::STATUS_INACTIVE_ABANDONED,
         UserStatus::STATUS_APPLICANT_ABANDONED,
@@ -284,295 +306,293 @@ class FormsController extends Controller
         session(['last_image_upload' => null]);
 
         $form = Form::findOrFail($request->input('form_id'));
+        // a disabled form takes no submissions
+        abort_if($form->status === 'disabled', 404);
 
-        if ($form != null) {
-            $form_fields = json_decode($form->fields);
+        $form_fields = json_decode($form->fields);
 
-            // build our validation array
-            $validation_list = [];
-            foreach ($form_fields as $field_uuid => $form_field) {
-                if ($form_field->required) {
-                    if ($form_field->name == null) {
-                        $element_name = 'element-'.$field_uuid;
-                    } else {
-                        $element_name = 'element-'.$form_field->name;
-                    }
-                    $validation_list = array_merge($validation_list, [$element_name => 'required']);
-                }
-            }
-
-            // if we're a special form, add the extra fields for validation
-            switch ($form->special_form) {
-
-                case 'new_user_app':
-                    // A returning applicant re-uses their old record. Never trust the submitted user_id on its
-                    // own: only a withdrawn or abandoned record whose email matches the application may be re-used.
-                    $user_id = 0;
-                    if (($request->has('user_id')) && ($request->input('user_id') > 0)) {
-                        // check the shape of both values before either is used to look up or match a record:
-                        // the id must be a whole number and the email a single, well-formed address
-                        $returning = $request->validate([
-                            'user_id' => 'integer',
-                            'email' => 'required|string|email|max:255',
-                        ]);
-
-                        $returning_user = $this->returning_applicant((int) $returning['user_id'], $returning['email']);
-                        if ($returning_user == null) {
-                            throw ValidationException::withMessages([
-                                'email' => 'That member record cannot be re-used for a new application. Please contact the Board.',
-                            ]);
-                        }
-                        $user_id = $returning_user->id;
-                    }
-
-                    $validation_list = array_merge($validation_list, [
-                        'first_name' => 'required',
-                        'last_name' => 'required',
-                        'address' => 'required',
-                        'city' => 'required',
-                        'province' => 'required',
-                        'postal' => 'required',
-                        'photo' => ['required', 'string', 'regex:'.ImageController::PHOTO_NAME_PATTERN],
-                    ]);
-
-                    if ($user_id > 0) {
-                        $validation_list = array_merge($validation_list, [
-                            'email' => 'required|string|email|max:255',
-                        ]);
-                    } else {
-                        $validation_list = array_merge($validation_list, [
-                            'email' => 'required|string|email|max:255|unique:users',
-                        ]);
-                    }
-                    break;
-
-            }
-
-            if (count($validation_list) > 0) {
-                $request->validate($validation_list);
-            }
-
-            // build our responses array
-            $responses = [];
-
-            foreach ($form_fields as $field_uuid => $form_field) {
+        // build our validation array
+        $validation_list = [];
+        foreach ($form_fields as $field_uuid => $form_field) {
+            if ($form_field->required) {
                 if ($form_field->name == null) {
                     $element_name = 'element-'.$field_uuid;
                 } else {
                     $element_name = 'element-'.$form_field->name;
                 }
-
-                $field_value = null;
-                switch ($form_field->type) {
-                    case 'switch':
-                        if ($request->has($element_name)) {
-                            $field_value = $form_field->on;
-                        } else {
-                            $field_value = $form_field->off;
-                        }
-                        break;
-                    case 'checkbox':
-                        if ($request->has($element_name)) {
-                            $field_value = [];
-                            foreach ($request->input($element_name) as $key => $choice) {
-                                $field_value[] = $choice;
-                            }
-                        } else {
-                            $field_value[] = 'None selected';
-                        }
-                        break;
-                    case 'upload':
-
-                        break;
-
-                    default:
-                        $field_value = $request->input($element_name);
-                }
-
-                $responses[$field_uuid] = [
-                    'label' => $form_field->label,
-                    'value' => $field_value,
-                    'type' => $form_field->type,
-                ];
+                $validation_list = array_merge($validation_list, [$element_name => 'required']);
             }
+        }
 
-            $append_message = null;
+        // if we're a special form, add the extra fields for validation
+        switch ($form->special_form) {
 
-            // check and run any extra form actions
-            if ($form->actions != null) {
-                $form_actions = json_decode($form->actions);
-
-                // loop through actions
-                foreach ($form_actions as $key => $form_action) {
-                    switch ($form_action->action) {
-                        // remove a user flag from form submitter
-                        case 'userflag_remove':
-                            $user = User::where('id', \Auth::user()->id)->first();
-                            if ($user->flags->contains('flag', $form_action->value)) {
-                                $user->flags()->where('flag', $form_action->value)->delete();
-                                $append_message .= ' '.$form_action->text;
-                            }
-                            break;
-                    }
-                }
-            }
-
-            // do anything that special forms require
-            switch ($form->special_form) {
-                case 'new_user_app':
-
-                    // add hard-coded responses from new user form
-                    $responses['first_name'] = ['label' => 'First Name', 'value' => $request->input('first_name'), 'type' => 'input'];
-                    $responses['last_name'] = ['label' => 'Last Name', 'value' => $request->input('last_name'), 'type' => 'input'];
-                    $responses['first_preferred'] = ['label' => 'Preferred First Name', 'value' => $request->input('first_preferred'), 'type' => 'input'];
-                    $responses['last_preferred'] = ['label' => 'Preferred Last Name', 'value' => $request->input('last_preferred'), 'type' => 'input'];
-                    $responses['pronouns'] = ['label' => 'Preferred Pronouns', 'value' => $request->input('pronouns'), 'type' => 'input'];
-                    $responses['email'] = ['label' => 'Email Address', 'value' => $request->input('email'), 'type' => 'input'];
-                    $responses['phone'] = ['label' => 'Phone Number', 'value' => $request->input('phone'), 'type' => 'input'];
-                    $responses['address'] = ['label' => 'Street Address', 'value' => $request->input('address'), 'type' => 'input'];
-                    $responses['city'] = ['label' => 'City', 'value' => $request->input('city'), 'type' => 'input'];
-                    $responses['province'] = ['label' => 'Province', 'value' => $request->input('province'), 'type' => 'input'];
-                    $responses['postal'] = ['label' => 'Postal Code', 'value' => $request->input('postal'), 'type' => 'input'];
-                    $responses['photo'] = ['label' => 'Photo', 'value' => $request->input('photo'), 'type' => 'input'];
-
-                    if ($request->input('first_preferred') == null) {
-                        $first_preferred = $request->input('first_name');
-                        $last_preferred = $request->input('last_name');
-                    } else {
-                        $first_preferred = $request->input('first_preferred');
-                        $last_preferred = $request->input('last_preferred');
-                    }
-
-                    // returning user
-                    if ($user_id > 0) {
-
-                        // load up the previous user and update fields
-                        $user = User::find($user_id);
-
-                        $user->first_name = $request->input('first_name');
-                        $user->last_name = $request->input('last_name');
-                        $user->first_preferred = $first_preferred;
-                        $user->last_preferred = $last_preferred;
-                        $user->pronouns = $request->input('pronouns');
-                        $user->status = 'applicant';
-                        $user->phone = $request->input('phone');
-                        $user->address = $request->input('address');
-                        $user->city = $request->input('city');
-                        $user->province = $request->input('province');
-                        $user->postal = $request->input('postal');
-                        $user->password = Hash::make($this->generate_random_password());
-                        $user->photo = $request->input('photo');
-                        $user->date_applied = date('Y-m-d');
-
-                        $user->save();
-
-                    } else {
-
-                        // create the applicant user
-                        $user = User::create([
-                            'first_name' => $request->input('first_name'),
-                            'last_name' => $request->input('last_name'),
-                            'first_preferred' => $first_preferred,
-                            'last_preferred' => $last_preferred,
-                            'pronouns' => $request->input('pronouns'),
-                            'email' => $request->input('email'),
-                            'status' => 'applicant',
-                            'date_applied' => date('Y-m-d'),
-                            'phone' => $request->input('phone'),
-                            'address' => $request->input('address'),
-                            'city' => $request->input('city'),
-                            'province' => $request->input('province'),
-                            'postal' => $request->input('postal'),
-                            'password' => Hash::make($this->generate_random_password()),
-                            'member_id' => rand(1000, 9999),
-                            'photo' => $request->input('photo'),
-                        ]);
-
-                    }
-
-                    // create user's initial status record
-                    $user_status = UserStatus::create([
-                        'status' => 'applicant',
-                        'user_id' => $user->id,
-                        'updated_by' => 0,
-                        'created_at' => date('Y-m-d'),
-                        'updated_at' => date('Y-m-d'),
+            case 'new_user_app':
+                // A returning applicant re-uses their old record. Never trust the submitted user_id on its
+                // own: only a withdrawn or abandoned record whose email matches the application may be re-used.
+                $user_id = 0;
+                if (($request->has('user_id')) && ($request->input('user_id') > 0)) {
+                    // check the shape of both values before either is used to look up or match a record:
+                    // the id must be a whole number and the email a single, well-formed address
+                    $returning = $request->validate([
+                        'user_id' => 'integer',
+                        'email' => 'required|string|email|max:255',
                     ]);
 
-                    // build array for email use
-                    $email_data = [
-                        'name' => $user->get_name(),
-                        'photo' => \URL::to('/storage/images/users/'.$user->photo.'.jpeg'),
-                        'skip_fields' => ['first_name', 'last_name', 'first_preferred', 'last_preferred', 'email', 'phone', 'address', 'city', 'province', 'postal', 'photo', 'pronouns'],
-                        'form_data' => $responses,
-                    ];
-
-                    // send email to members (limited contact info) and admins (full contact info),
-                    // each only if an address is configured for it
-                    foreach (['members', 'admin'] as $destination) {
-                        if (MemberApp::canBeSent($destination)) {
-                            \Mail::send(new MemberApp($email_data, $destination));
-                        } else {
-                            \Log::warning("No address is configured for the $destination copy of membership applications; it was not sent.");
-                        }
+                    $returning_user = $this->returning_applicant((int) $returning['user_id'], $returning['email']);
+                    if ($returning_user == null) {
+                        throw ValidationException::withMessages([
+                            'email' => 'That member record cannot be re-used for a new application. Please contact the Board.',
+                        ]);
                     }
+                    $user_id = $returning_user->id;
+                }
 
-                    \Mail::send(new MemberAppInterviewConfirmation($email_data));
+                $validation_list = array_merge($validation_list, [
+                    'first_name' => 'required',
+                    'last_name' => 'required',
+                    'address' => 'required',
+                    'city' => 'required',
+                    'province' => 'required',
+                    'postal' => 'required',
+                    'photo' => ['required', 'string', 'regex:'.ImageController::PHOTO_NAME_PATTERN],
+                ]);
 
-                    app(KosBot::class)->postNewAppplicantMessage($user);
+                if ($user_id > 0) {
+                    $validation_list = array_merge($validation_list, [
+                        'email' => 'required|string|email|max:255',
+                    ]);
+                } else {
+                    $validation_list = array_merge($validation_list, [
+                        'email' => 'required|string|email|max:255|unique:users',
+                    ]);
+                }
+                break;
 
-                    $user_id = $user->id;
-                    $message = 'Application created & sent successfully.';
-                    $form_name = $form->name.' - '.$user->get_name();
+        }
+
+        if (count($validation_list) > 0) {
+            $request->validate($validation_list);
+        }
+
+        // build our responses array
+        $responses = [];
+
+        foreach ($form_fields as $field_uuid => $form_field) {
+            if ($form_field->name == null) {
+                $element_name = 'element-'.$field_uuid;
+            } else {
+                $element_name = 'element-'.$form_field->name;
+            }
+
+            $field_value = null;
+            switch ($form_field->type) {
+                case 'switch':
+                    if ($request->has($element_name)) {
+                        $field_value = $form_field->on;
+                    } else {
+                        $field_value = $form_field->off;
+                    }
+                    break;
+                case 'checkbox':
+                    if ($request->has($element_name)) {
+                        $field_value = [];
+                        foreach ($request->input($element_name) as $key => $choice) {
+                            $field_value[] = $choice;
+                        }
+                    } else {
+                        $field_value[] = 'None selected';
+                    }
+                    break;
+                case 'upload':
+
                     break;
 
                 default:
-                    $user_id = 0;
-                    $message = 'Form sent successfully.';
-                    $form_name = $form->name;
+                    $field_value = $request->input($element_name);
             }
 
-            // save the form submission
-            $form_submission = FormSubmission::create([
-                'form_id' => $form->id,
-                'form_name' => $form_name,
-                'special_form' => $form->special_form,
-                'submitted_by' => \Auth::user()->id,
-                'submitter_ip' => \Request::ip(),
-                'submitter_agent' => substr($request->header('User-Agent'), 0, 250),
-                'user_id' => $user_id,
-                'data' => json_encode($responses),
-            ]);
-
-            FormSubmissionOutbox::insertOrIgnore([
-                'form_submission_id' => $form_submission->id,
-            ]);
-
-            // append text from form actions to $message
-            if ($append_message != null) {
-                $message .= $append_message;
-            }
-
-            return redirect('/forms/'.$form->id)->with('success', $message);
+            $responses[$field_uuid] = [
+                'label' => $form_field->label,
+                'value' => $field_value,
+                'type' => $form_field->type,
+            ];
         }
+
+        $append_message = null;
+
+        // check and run any extra form actions
+        if ($form->actions != null) {
+            $form_actions = json_decode($form->actions);
+
+            // loop through actions
+            foreach ($form_actions as $key => $form_action) {
+                switch ($form_action->action) {
+                    // remove a user flag from form submitter
+                    case 'userflag_remove':
+                        $user = User::where('id', \Auth::user()->id)->first();
+                        if ($user->flags->contains('flag', $form_action->value)) {
+                            $user->flags()->where('flag', $form_action->value)->get()->each->delete();
+                            $append_message .= ' '.$form_action->text;
+                        }
+                        break;
+                }
+            }
+        }
+
+        // do anything that special forms require
+        switch ($form->special_form) {
+            case 'new_user_app':
+
+                // add hard-coded responses from new user form
+                $responses['first_name'] = ['label' => 'First Name', 'value' => $request->input('first_name'), 'type' => 'input'];
+                $responses['last_name'] = ['label' => 'Last Name', 'value' => $request->input('last_name'), 'type' => 'input'];
+                $responses['first_preferred'] = ['label' => 'Preferred First Name', 'value' => $request->input('first_preferred'), 'type' => 'input'];
+                $responses['last_preferred'] = ['label' => 'Preferred Last Name', 'value' => $request->input('last_preferred'), 'type' => 'input'];
+                $responses['pronouns'] = ['label' => 'Preferred Pronouns', 'value' => $request->input('pronouns'), 'type' => 'input'];
+                $responses['email'] = ['label' => 'Email Address', 'value' => $request->input('email'), 'type' => 'input'];
+                $responses['phone'] = ['label' => 'Phone Number', 'value' => $request->input('phone'), 'type' => 'input'];
+                $responses['address'] = ['label' => 'Street Address', 'value' => $request->input('address'), 'type' => 'input'];
+                $responses['city'] = ['label' => 'City', 'value' => $request->input('city'), 'type' => 'input'];
+                $responses['province'] = ['label' => 'Province', 'value' => $request->input('province'), 'type' => 'input'];
+                $responses['postal'] = ['label' => 'Postal Code', 'value' => $request->input('postal'), 'type' => 'input'];
+                $responses['photo'] = ['label' => 'Photo', 'value' => $request->input('photo'), 'type' => 'input'];
+
+                if ($request->input('first_preferred') == null) {
+                    $first_preferred = $request->input('first_name');
+                    $last_preferred = $request->input('last_name');
+                } else {
+                    $first_preferred = $request->input('first_preferred');
+                    $last_preferred = $request->input('last_preferred');
+                }
+
+                // returning user
+                if ($user_id > 0) {
+
+                    // load up the previous user and update fields
+                    $user = User::find($user_id);
+
+                    $user->first_name = $request->input('first_name');
+                    $user->last_name = $request->input('last_name');
+                    $user->first_preferred = $first_preferred;
+                    $user->last_preferred = $last_preferred;
+                    $user->pronouns = $request->input('pronouns');
+                    $user->status = 'applicant';
+                    $user->phone = $request->input('phone');
+                    $user->address = $request->input('address');
+                    $user->city = $request->input('city');
+                    $user->province = $request->input('province');
+                    $user->postal = $request->input('postal');
+                    $user->password = Hash::make($this->generate_random_password());
+                    $user->photo = $request->input('photo');
+                    $user->date_applied = date('Y-m-d');
+
+                    $user->save();
+
+                } else {
+
+                    // create the applicant user
+                    $user = User::create([
+                        'first_name' => $request->input('first_name'),
+                        'last_name' => $request->input('last_name'),
+                        'first_preferred' => $first_preferred,
+                        'last_preferred' => $last_preferred,
+                        'pronouns' => $request->input('pronouns'),
+                        'email' => $request->input('email'),
+                        'status' => 'applicant',
+                        'date_applied' => date('Y-m-d'),
+                        'phone' => $request->input('phone'),
+                        'address' => $request->input('address'),
+                        'city' => $request->input('city'),
+                        'province' => $request->input('province'),
+                        'postal' => $request->input('postal'),
+                        'password' => Hash::make($this->generate_random_password()),
+                        'member_id' => $this->free_member_id(),
+                        'photo' => $request->input('photo'),
+                    ]);
+
+                }
+
+                // create user's initial status record
+                $user_status = UserStatus::create([
+                    'status' => 'applicant',
+                    'user_id' => $user->id,
+                    'updated_by' => 0,
+                    'created_at' => date('Y-m-d'),
+                    'updated_at' => date('Y-m-d'),
+                ]);
+
+                // build array for email use
+                $email_data = [
+                    'name' => $user->get_name(),
+                    'photo' => \URL::to('/storage/images/users/'.$user->photo.'.jpeg'),
+                    'skip_fields' => ['first_name', 'last_name', 'first_preferred', 'last_preferred', 'email', 'phone', 'address', 'city', 'province', 'postal', 'photo', 'pronouns'],
+                    'form_data' => $responses,
+                ];
+
+                // send email to members (limited contact info) and admins (full contact info),
+                // each only if an address is configured for it
+                foreach (['members', 'admin'] as $destination) {
+                    if (MemberApp::canBeSent($destination)) {
+                        \Mail::send(new MemberApp($email_data, $destination));
+                    } else {
+                        \Log::warning("No address is configured for the $destination copy of membership applications; it was not sent.");
+                    }
+                }
+
+                \Mail::send(new MemberAppInterviewConfirmation($email_data));
+
+                app(KosBot::class)->postNewAppplicantMessage($user);
+
+                $user_id = $user->id;
+                $message = 'Application created & sent successfully.';
+                $form_name = $form->name.' - '.$user->get_name();
+                break;
+
+            default:
+                $user_id = 0;
+                $message = 'Form sent successfully.';
+                $form_name = $form->name;
+        }
+
+        // save the form submission
+        $form_submission = FormSubmission::create([
+            'form_id' => $form->id,
+            'form_name' => $form_name,
+            'special_form' => $form->special_form,
+            'submitted_by' => \Auth::user()->id,
+            'submitter_ip' => \Request::ip(),
+            'submitter_agent' => substr($request->header('User-Agent'), 0, 250),
+            'user_id' => $user_id,
+            'data' => json_encode($responses),
+        ]);
+
+        FormSubmissionOutbox::insertOrIgnore([
+            'form_submission_id' => $form_submission->id,
+        ]);
+
+        // append text from form actions to $message
+        if ($append_message != null) {
+            $message .= $append_message;
+        }
+
+        return redirect('/forms/'.$form->id)->with('success', $message);
     }
 
     // displays a form submission
     public function submission($id)
     {
         $submission = FormSubmission::findOrFail($id);
-        if ($submission != null) {
-            if ($submission->canview()) {
-                $skip_fields = [];
-                // if we should skip any fields for display, set them
-                switch ($submission->special_form) {
-                    case 'new_user_app':
-                        $skip_fields = ['first_name', 'last_name', 'first_preferred', 'last_preferred', 'email', 'phone', 'address', 'city', 'province', 'postal', 'photo', 'pronouns'];
-                        break;
-                }
-
-                return view('forms.submission_full', compact('submission', 'skip_fields'));
+        if ($submission->canview()) {
+            $skip_fields = [];
+            // if we should skip any fields for display, set them
+            switch ($submission->special_form) {
+                case 'new_user_app':
+                    $skip_fields = ['first_name', 'last_name', 'first_preferred', 'last_preferred', 'email', 'phone', 'address', 'city', 'province', 'postal', 'photo', 'pronouns'];
+                    break;
             }
+
+            return view('forms.submission_full', compact('submission', 'skip_fields'));
         }
 
         // the submission exists, but this member may not see it

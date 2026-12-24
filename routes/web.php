@@ -1,5 +1,6 @@
 <?php
 
+use App\DevSeed\SyntheticDataGuard;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeployController;
 use App\Http\Controllers\DevInfoController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\MembersController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SlackInviteController;
+use App\Http\Controllers\SyntheticDataCheckController;
 use App\Http\Controllers\TeamsController;
 use App\Http\Controllers\UsersController;
 use App\Models\User;
@@ -45,7 +47,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/gatekeepers/assignments/{request_action}/{request_id?}', [GatekeepersController::class, 'assignments']);
     Route::get('/gatekeepers/{id}/dashboard', [GatekeepersController::class, 'dashboard']);
     Route::post('/gatekeepers/revoke/{auth_id}', [GatekeepersController::class, 'revoke_auth']);
-    Route::get('/gatekeepers/{id}/revoke_all_auth', [GatekeepersController::class, 'revoke_all_auth'])->middleware(['auth', 'can:manage-gatekeepers']);
+    Route::post('/gatekeepers/{id}/revoke_all_auth', [GatekeepersController::class, 'revoke_all_auth'])->middleware(['auth', 'can:manage-gatekeepers']);
     Route::post('/gatekeepers/authorize', [GatekeepersController::class, 'grant_auth']);
 });
 
@@ -97,7 +99,8 @@ Route::middleware(['auth', 'can:manage-roles'])->group(function () {
 
 // Kiosk routes
 Route::get('/kiosk', [KioskController::class, 'index']);
-Route::post('/kiosk/authenticate', [KioskController::class, 'authenticate']);
+// each try is a guess at a fob number, so only 20 a minute from one address
+Route::post('/kiosk/authenticate', [KioskController::class, 'authenticate'])->middleware('throttle:20,1');
 Route::get('/kiosk/logout', [KioskController::class, 'logout']);
 Route::get('/kiosk/unlock', [KioskController::class, 'unlock'])->middleware(['auth', 'can:manage-keys']);
 Route::get('/kiosk/create_key', [KioskController::class, 'create_key'])->middleware(['auth', 'can:manage-keys']);
@@ -119,8 +122,8 @@ Route::middleware(['auth'])->group(function () {
 // Teams routes
 Route::middleware(['auth'])->group(function () {
     Route::get('/teams/manage', [TeamsController::class, 'manage']);
-    Route::get('/teams/training', [TeamsController::class, 'training']);
-    Route::get('/teams/training_request/{gatekeeper}', [TeamsController::class, 'training_request']);
+    // Members asking for training was never finished and is turned off; trainers still work
+    // through the requests already in the database. See TeamsController::training_request.
     Route::get('/teams/training_cancel/{request_id}', [TeamsController::class, 'training_cancel']);
     Route::post('/teams/training_pass/{request_id}', [TeamsController::class, 'training_pass']);
     Route::post('/teams/training_fail/{request_id}', [TeamsController::class, 'training_fail']);
@@ -132,8 +135,18 @@ Route::middleware(['auth'])->group(function () {
 // Slack route
 Route::get('/slack/invite', SlackInviteController::class)->name('slack.invite');
 
-// Server environment details, superusers only
+// Server environment details: developer tools permission ([dev] tools) or superusers
 Route::get('/devinfo', DevInfoController::class)->middleware('auth');
+
+// Look for synthetic development data in this database now (the Check now button on /devinfo; in
+// every environment, production included: read-only, counts only)
+Route::post('/devinfo/synthetic-check', SyntheticDataCheckController::class)->middleware('auth')->name('devinfo.synthetic-check');
+
+// The synthetic data tools (development only): registered only where the synthetic data guard's
+// environment checks pass, so production has no such routes at all.
+if (SyntheticDataGuard::environmentAllows()) {
+    require __DIR__.'/synthetic.php';
+}
 
 // Deploy (from Github Actions) route
 Route::post('/deploy', [DeployController::class, 'deploy']);
