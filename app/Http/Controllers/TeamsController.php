@@ -59,7 +59,7 @@ class TeamsController extends Controller
         $team = Team::findOrFail($team_id);
 
         // ensure user is a member of team or a teams manager
-        if (($team != null) && (($team->is_member()) || (\Auth::user()->can('manage-teams')))) {
+        if (($team->is_member()) || (\Auth::user()->can('manage-teams'))) {
             $team_roles = config('kwartzlabos.team_roles');
 
             $team_members = $team->members()->get();
@@ -74,6 +74,9 @@ class TeamsController extends Controller
 
     /**
      * Send training requests & view past requests
+     *
+     * Not reachable: members asking for training is turned off until the training request
+     * feature is finished. training() and training_request() have no routes.
      */
     public function training(): View
     {
@@ -144,8 +147,9 @@ class TeamsController extends Controller
     {
         $training_request = TeamRequest::findOrFail($request_id);
 
-        // ensure it's the user's request (or is a trainer for the gatekeeper)
-        if (($training_request != null) && (($training_request->user_id == \Auth::user()->id) || ($this->is_trainer_for_request($training_request)))) {
+        // only a trainer for the gatekeeper; members cancelling their own requests is turned off
+        // with the rest of member training requests
+        if ($this->is_trainer_for_request($training_request)) {
             $training_request->status = 'cancelled';
             $training_request->save();
 
@@ -200,20 +204,18 @@ class TeamsController extends Controller
     {
         $team = Team::findOrFail($team_id);
 
-        if ($team != null) {
-            if ($request_type == 'training') {
-                // ensure user is a trainer for this team. A trainer still awaiting approval may see the
-                // list of requests, but the page only offers the action buttons to an approved trainer.
-                if (($team->is_trainer()) || ($team->is_lead())) {
-                    $gatekeepers = $team->gatekeepers()->where('status', 'enabled')->orderby('name')->get();
-                    $request_status = config('kwartzlabos.team_request_status');
+        if ($request_type == 'training') {
+            // ensure user is a trainer for this team. A trainer still awaiting approval may see the
+            // list of requests, but the page only offers the action buttons to an approved trainer.
+            if (($team->is_trainer()) || ($team->is_lead())) {
+                $gatekeepers = $team->gatekeepers()->where('status', 'enabled')->orderby('name')->get();
+                $request_status = config('kwartzlabos.team_request_status');
 
-                    return view('teams.requests', compact('team', 'gatekeepers', 'request_status'));
-                } else {
-                    $message = 'You are not a trainer on that team.';
+                return view('teams.requests', compact('team', 'gatekeepers', 'request_status'));
+            } else {
+                $message = 'You are not a trainer on that team.';
 
-                    return redirect('/teams')->with('error', $message);
-                }
+                return redirect('/teams')->with('error', $message);
             }
         }
 
@@ -298,11 +300,9 @@ class TeamsController extends Controller
     {
         $team = Team::findOrFail($id);
 
-        if ($team != null) {
-            $team_roles = config('kwartzlabos.team_roles');
+        $team_roles = config('kwartzlabos.team_roles');
 
-            return view('teams.show', compact('team', 'team_roles'));
-        }
+        return view('teams.show', compact('team', 'team_roles'));
     }
 
     /**
@@ -372,6 +372,10 @@ class TeamsController extends Controller
         // save Team changes
         $team->save();
 
+        // the edit form lists only active members, so only their roles can be changed here; roles of
+        // anyone else (on hiatus, suspended, former members) are left alone
+        $listed = User::where('status', 'active')->pluck('id')->all();
+
         // process team assignment changes
         foreach (config('kwartzlabos.team_roles') as $team_role => $team_data) {
             // only allow team leads to be changed by team managers. The edit form does not show the
@@ -391,7 +395,7 @@ class TeamsController extends Controller
                         // find all relevant assignments and delete those which aren't in the form input
                         $role_members = $team->role_members($team_role)->get();
                         foreach ($role_members as $role_member) {
-                            if (! in_array($role_member['user_id'], $request->input($team_role))) {
+                            if (in_array($role_member['user_id'], $listed) && ! in_array($role_member['user_id'], $request->input($team_role))) {
                                 $role_member->delete();
                             }
                         }
@@ -401,7 +405,9 @@ class TeamsController extends Controller
                     $role_members = $team->role_members($team_role)->get();
                     if ($role_members != false) {
                         foreach ($role_members as $role_member) {
-                            $role_member->delete();
+                            if (in_array($role_member['user_id'], $listed)) {
+                                $role_member->delete();
+                            }
                         }
                     }
                 }

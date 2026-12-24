@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Authentication;
 use App\Models\Authorization;
 use App\Models\Gatekeeper;
 use App\Models\GatekeeperStatus;
@@ -15,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class GatekeepersController extends Controller
@@ -27,9 +27,10 @@ class GatekeepersController extends Controller
     public function index()
     {
         if (\Gate::allows('manage-gatekeepers')) {
-            $gatekeepers = Gatekeeper::orderby('name')->get();
+            // disabled gatekeepers are listed separately, below the ones in use
+            [$gatekeepers, $disabled] = Gatekeeper::orderby('name')->get()->partition(fn ($gatekeeper) => $gatekeeper->status == 'enabled');
 
-            return view('gatekeeper.index', compact('gatekeepers'));
+            return view('gatekeeper.index', compact('gatekeepers', 'disabled'));
         } else {
             $message = 'You do not have access to that resource.';
 
@@ -136,29 +137,27 @@ class GatekeepersController extends Controller
     {
         $gatekeeper = Gatekeeper::findOrFail($id);
 
-        if ($gatekeeper != null) {
-            $active_users = User::where('status', 'active')->orderby('first_preferred')->get();
-            $authorizations = [];
-            $authorization_source_gatekeeper = null;
+        $active_users = User::where('status', 'active')->orderby('first_preferred')->get();
+        $authorizations = [];
+        $authorization_source_gatekeeper = null;
 
-            if ($gatekeeper->is_default != 1) {
-                $authorization_gatekeeper_id = $gatekeeper->id;
-                // Saw this was used in other places; don't think any of our tools use it
-                if ($gatekeeper->shared_auth != 0) {
-                    $authorization_gatekeeper_id = $gatekeeper->shared_auth;
-                    $authorization_source_gatekeeper = Gatekeeper::find($gatekeeper->shared_auth);
-                }
-
-                $authorizations = Authorization::with('user')
-                    ->where('gatekeeper_id', $authorization_gatekeeper_id)
-                    ->whereHas('user', function ($query) {
-                        $query->where('status', 'active');
-                    })->get();
-
+        if ($gatekeeper->is_default != 1) {
+            $authorization_gatekeeper_id = $gatekeeper->id;
+            // Saw this was used in other places; don't think any of our tools use it
+            if ($gatekeeper->shared_auth != 0) {
+                $authorization_gatekeeper_id = $gatekeeper->shared_auth;
+                $authorization_source_gatekeeper = Gatekeeper::find($gatekeeper->shared_auth);
             }
 
-            return view('gatekeeper.show', compact('gatekeeper', 'authorizations', 'active_users', 'authorization_source_gatekeeper'));
+            $authorizations = Authorization::with('user')
+                ->where('gatekeeper_id', $authorization_gatekeeper_id)
+                ->whereHas('user', function ($query) {
+                    $query->where('status', 'active');
+                })->get();
+
         }
+
+        return view('gatekeeper.show', compact('gatekeeper', 'authorizations', 'active_users', 'authorization_source_gatekeeper'));
     }
 
     /**
@@ -196,7 +195,9 @@ class GatekeepersController extends Controller
                 $shared_auth = $gatekeeper->shared_auth;
             }
 
-            return view('gatekeeper.edit', compact('gatekeeper', 'user_ids', 'teams', 'selected_team', 'shared_auth', 'gatekeepers'));
+            $has_swipe_history = $gatekeeper->authentications()->exists();
+
+            return view('gatekeeper.edit', compact('gatekeeper', 'user_ids', 'teams', 'selected_team', 'shared_auth', 'gatekeepers', 'has_swipe_history'));
         } else {
             $message = 'You do not have access to that resource.';
 
@@ -273,25 +274,29 @@ class GatekeepersController extends Controller
         if (\Gate::allows('manage-gatekeepers')) {
             $gatekeeper = Gatekeeper::findOrFail($id);
 
+            // the swipe history is the record of who used the tool, so a gatekeeper that has any
+            // is disabled rather than deleted
+            if ($gatekeeper->authentications()->exists()) {
+                return redirect('/gatekeepers/'.$gatekeeper->id.'/edit')->with('error', "This gatekeeper has swipe history and can't be deleted. Disable it instead.");
+            }
+
             request()->validate([
                 'confirm' => 'required',
             ]);
 
-            $gatekeeper->delete();
+            // one record at a time, so each removal is written to the audit log; all or nothing
+            DB::transaction(function () use ($gatekeeper) {
+                // its authorizations and gatekeeper-specific team assignments (eg trainers, maintainers)
+                Authorization::where('gatekeeper_id', $gatekeeper->id)->get()->each->delete();
+                TeamAssignment::where('gatekeeper_id', $gatekeeper->id)->get()->each->delete();
 
-            // remove all authorizations for this gatekeeper as well
-            $result = Authorization::where('gatekeeper_id', $id)->delete();
+                // current status info (not audited: it is overwritten on every sync)
+                GatekeeperStatus::where('gatekeeper_id', $gatekeeper->id)->delete();
 
-            // remove all authentication history
-            $result = Authentication::where('gatekeeper_id', $id)->delete();
+                $gatekeeper->delete();
+            });
 
-            // remove any gatekeeper-specific team assignments (eg trainers, maintainers)
-            $result = TeamAssignment::where('gatekeeper_id', $id)->delete();
-
-            // remove current status info
-            $result = GatekeeperStatus::where('gatekeeper_id', $id)->delete();
-
-            $message = 'Gatekeeper and related history deleted successfully.';
+            $message = 'Gatekeeper deleted successfully.';
 
             return redirect('/gatekeepers')->with('success', $message);
         } else {
@@ -308,22 +313,16 @@ class GatekeepersController extends Controller
             switch ($request_action) {
                 case 'approve':
                     $assignment = TeamAssignment::findOrFail($request_id);
-                    if ($assignment != null) {
-                        $assignment->status = 'active';
-                        $assignment->approved_by = \Auth::user()->id;
-                        $assignment->save();
+                    $assignment->status = 'active';
+                    $assignment->approved_by = \Auth::user()->id;
+                    $assignment->save();
 
-                        return response()->json(['status' => 'success', 'message' => 'Request Approved']);
-                    }
-                    break;
+                    return response()->json(['status' => 'success', 'message' => 'Request Approved']);
                 case 'remove':
                     $assignment = TeamAssignment::findOrFail($request_id);
-                    if ($assignment != null) {
-                        $assignment->delete();
+                    $assignment->delete();
 
-                        return response()->json(['status' => 'success', 'message' => 'Request Removed']);
-                    }
-                    break;
+                    return response()->json(['status' => 'success', 'message' => 'Request Removed']);
                 default:
                     abort(404);
             }
@@ -467,45 +466,43 @@ class GatekeepersController extends Controller
     {
         $gatekeeper = Gatekeeper::findOrFail($id);
 
-        if ($gatekeeper != null) {
-            $team = $gatekeeper->team()->first();
+        $team = $gatekeeper->team()->first();
 
-            if ($team == null) {
-                $has_team = false;
-            } else {
-                $has_team = true;
+        if ($team == null) {
+            $has_team = false;
+        } else {
+            $has_team = true;
+        }
+
+        if ((\Gate::allows('manage-gatekeepers')) || (($has_team) && ($team->is_member()))) {
+            $authorizations = Authorization::where('gatekeeper_id', $gatekeeper->id)->get();
+
+            // compile user list array with additional info for dropdowns
+            $all_users = [];
+            foreach (User::where('status', 'active')->orderby('first_preferred')->get() as $user) {
+                $all_users[$user->id] = [
+                    'name' => $user->get_name(),
+                    'is_trainer' => $user->is_trainer($gatekeeper->id),
+                    'is_maintainer' => $user->is_maintainer($gatekeeper->id),
+                    'is_authorized' => $user->is_authorized($gatekeeper->id),
+                ];
             }
 
-            if ((\Gate::allows('manage-gatekeepers')) || (($has_team) && ($team->is_member()))) {
-                $authorizations = Authorization::where('gatekeeper_id', $gatekeeper->id)->get();
-
-                // compile user list array with additional info for dropdowns
-                $all_users = [];
-                foreach (User::where('status', 'active')->orderby('first_preferred')->get() as $user) {
-                    $all_users[$user->id] = [
-                        'name' => $user->get_name(),
-                        'is_trainer' => $user->is_trainer($gatekeeper->id),
-                        'is_maintainer' => $user->is_maintainer($gatekeeper->id),
-                        'is_authorized' => $user->is_authorized($gatekeeper->id),
-                    ];
-                }
-
-                // get heartbeat status (for display purposes)
-                if ($gatekeeper->last_seen != null) {
-                    $current_time = Carbon::now();
-                    $last_seen = new Carbon($gatekeeper->last_seen);
-                    $time_diff = intval($current_time->diffInMinutes($last_seen, true));
-                    if ($time_diff > 20) {
-                        $heartbeat_status = 'danger';
-                    } else {
-                        $heartbeat_status = 'success';
-                    }
+            // get heartbeat status (for display purposes)
+            if ($gatekeeper->last_seen != null) {
+                $current_time = Carbon::now();
+                $last_seen = new Carbon($gatekeeper->last_seen);
+                $time_diff = intval($current_time->diffInMinutes($last_seen, true));
+                if ($time_diff > 20) {
+                    $heartbeat_status = 'danger';
                 } else {
-                    $heartbeat_status = 'warning';
+                    $heartbeat_status = 'success';
                 }
-
-                return view('gatekeeper.dashboard', compact('gatekeeper', 'team', 'has_team', 'authorizations', 'all_users', 'heartbeat_status'));
+            } else {
+                $heartbeat_status = 'warning';
             }
+
+            return view('gatekeeper.dashboard', compact('gatekeeper', 'team', 'has_team', 'authorizations', 'all_users', 'heartbeat_status'));
         }
 
         // not a gatekeeper manager, nor a member of the team the gatekeeper belongs to
@@ -565,26 +562,25 @@ class GatekeepersController extends Controller
         $auth_record = Authorization::findOrFail($auth_id);
         $gatekeeper = $auth_record->gatekeeper()->firstOrFail();
 
-        if (($auth_record != null) && ($gatekeeper != null)) {
-            // ensure managing user has permission to do this: gatekeeper managers, or an approved trainer
-            // for this gatekeeper (being a member of the team that owns the gatekeeper is not enough)
-            if ((\Gate::allows('manage-gatekeepers')) || ($gatekeeper->is_active_trainer())) {
-                $auth_record->delete();
+        // ensure managing user has permission to do this: gatekeeper managers, or an approved trainer
+        // for this gatekeeper (being a member of the team that owns the gatekeeper is not enough)
+        if ((\Gate::allows('manage-gatekeepers')) || ($gatekeeper->is_active_trainer())) {
+            $auth_record->delete();
 
-                return response()->json(['status' => 'success', 'message' => 'Auth Revoked']);
-            } else {
-                return response()->json(['status' => 'error']);
-            }
+            return response()->json(['status' => 'success', 'message' => 'Auth Revoked']);
+        } else {
+            return response()->json(['status' => 'error']);
         }
-
-        return response()->json(['status' => 'error']);
     }
 
-    // de-authroizaes all users from a gatekeeper
+    // removes every member's authorization on a gatekeeper, one at a time so each removal is
+    // written to the audit log, and all or none of them
     public function revoke_all_auth($gatekeeper_id): RedirectResponse
     {
         Gatekeeper::findOrFail($gatekeeper_id);
-        Authorization::where('gatekeeper_id', $gatekeeper_id)->delete();
+        DB::transaction(function () use ($gatekeeper_id) {
+            Authorization::where('gatekeeper_id', $gatekeeper_id)->get()->each->delete();
+        });
 
         return redirect('/gatekeepers/'.$gatekeeper_id.'/dashboard');
     }

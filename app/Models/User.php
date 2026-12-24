@@ -84,7 +84,7 @@ class User extends Authenticatable implements AuditableContract
 
     public function status_history(): HasMany
     {
-        return $this->hasMany(UserStatus::class)->orderby('created_at');
+        return $this->hasMany(UserStatus::class)->orderby('created_at')->orderby('id');
     }
 
     public function flags(): HasMany
@@ -96,9 +96,9 @@ class User extends Authenticatable implements AuditableContract
     public function first_status($type = null): HasMany
     {
         if ($type == null) {
-            return $this->hasMany(UserStatus::class)->orderby('created_at')->limit(1);
+            return $this->hasMany(UserStatus::class)->orderby('created_at')->orderby('id')->limit(1);
         } else {
-            return $this->hasMany(UserStatus::class)->where('status', $type)->orderby('created_at')->limit(1);
+            return $this->hasMany(UserStatus::class)->where('status', $type)->orderby('created_at')->orderby('id')->limit(1);
         }
     }
 
@@ -106,15 +106,15 @@ class User extends Authenticatable implements AuditableContract
     public function last_status($type = null): HasMany
     {
         if ($type == null) {
-            return $this->hasMany(UserStatus::class)->orderby('created_at', 'desc')->limit(1);
+            return $this->hasMany(UserStatus::class)->orderby('created_at', 'desc')->orderby('id', 'desc')->limit(1);
         } else {
-            return $this->hasMany(UserStatus::class)->where('status', $type)->orderby('created_at', 'desc')->limit(1);
+            return $this->hasMany(UserStatus::class)->where('status', $type)->orderby('created_at', 'desc')->orderby('id', 'desc')->limit(1);
         }
     }
 
     public function current_status(): HasMany
     {
-        return $this->hasMany(UserStatus::class)->where('created_at', '<', date('Y-m-d H:i:s', strtotime('tomorrow midnight')))->orderby('created_at', 'desc')->limit(1);
+        return $this->hasMany(UserStatus::class)->where('created_at', '<', date('Y-m-d H:i:s', strtotime('tomorrow midnight')))->orderby('created_at', 'desc')->orderby('id', 'desc')->limit(1);
     }
 
     public function team_assignments($team_id = 'all'): HasMany
@@ -221,22 +221,6 @@ class User extends Authenticatable implements AuditableContract
             'user_id' => $this->id,
             'gatekeeper_id' => $gatekeeper_id,
         ]);
-    }
-
-    // clears specific authorization for a user
-    public function delete_authorization($gatekeeper_id)
-    {
-        $result = Authorization::where(['user_id', $this->id], ['gatekeeper_id', $gatekeeper_id])->delete();
-
-        return true;
-    }
-
-    // clears all authorizations for a user
-    public function clear_authorizations()
-    {
-        $result = Authorization::where('user_id', $this->id)->delete();
-
-        return true;
     }
 
     // can the user program the system?
