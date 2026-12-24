@@ -27,6 +27,15 @@ class RecentMembers extends Mailable
     }
 
     /**
+     * Whether the email has somewhere to go (config kwartzlabos.membership_app.admin.to). Check
+     * this before sending: without a recipient, sending fails.
+     */
+    public static function canBeSent(): bool
+    {
+        return filled(config('kwartzlabos.membership_app.admin.to'));
+    }
+
+    /**
      * Build the message.
      *
      * @return $this
@@ -42,8 +51,6 @@ class RecentMembers extends Mailable
             $this->replyto(config('kwartzlabos.membership_app.admin.replyto'));
         }
 
-        if (count($this->to) > 0) {
-            return $this->view('emails.recentmembers');
-        }
+        return $this->view('emails.recentmembers');
     }
 }

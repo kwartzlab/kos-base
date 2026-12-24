@@ -11,7 +11,7 @@
         "php": "^8.3",
         "consoletvs/charts": "^6.9",
         "guzzlehttp/guzzle": "^7.8",
-        "intervention/image": "^2.7",
+        "intervention/image": "^4.4",
         "jeroennoten/laravel-adminlte": "^3.8",
         "laravel/framework": "^13.43",
         "laravel/tinker": "^3.0",

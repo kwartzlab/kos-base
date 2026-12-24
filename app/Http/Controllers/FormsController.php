@@ -181,7 +181,7 @@ class FormsController extends Controller
 
             $message = 'Form created successfully.';
 
-            return redirect('/forms/'.$form->id.'/edit')->with('success', $message);
+            return redirect('/forms/'.$form->id)->with('success', $message);
         } else {
             $message = 'You do not have access to that resource.';
 
@@ -197,7 +197,7 @@ class FormsController extends Controller
      */
     public function show($id)
     {
-        $form = Form::find($id);
+        $form = Form::findOrFail($id);
         \Session::flash('skip_individual_errors', 1);
 
         if ($form != null) {
@@ -283,7 +283,7 @@ class FormsController extends Controller
         // clean up last photo upload filename (dont need it at this point)
         session(['last_image_upload' => null]);
 
-        $form = Form::find($request->input('form_id'));
+        $form = Form::findOrFail($request->input('form_id'));
 
         if ($form != null) {
             $form_fields = json_decode($form->fields);
@@ -507,11 +507,15 @@ class FormsController extends Controller
                         'form_data' => $responses,
                     ];
 
-                    // send email to members (limited contact info)
-                    \Mail::send(new MemberApp($email_data, 'members'));
-
-                    // send email to admins (full contact info)
-                    \Mail::send(new MemberApp($email_data, 'admin'));
+                    // send email to members (limited contact info) and admins (full contact info),
+                    // each only if an address is configured for it
+                    foreach (['members', 'admin'] as $destination) {
+                        if (MemberApp::canBeSent($destination)) {
+                            \Mail::send(new MemberApp($email_data, $destination));
+                        } else {
+                            \Log::warning("No address is configured for the $destination copy of membership applications; it was not sent.");
+                        }
+                    }
 
                     \Mail::send(new MemberAppInterviewConfirmation($email_data));
 
@@ -556,7 +560,7 @@ class FormsController extends Controller
     // displays a form submission
     public function submission($id)
     {
-        $submission = FormSubmission::find($id);
+        $submission = FormSubmission::findOrFail($id);
         if ($submission != null) {
             if ($submission->canview()) {
                 $skip_fields = [];
@@ -570,6 +574,9 @@ class FormsController extends Controller
                 return view('forms.submission_full', compact('submission', 'skip_fields'));
             }
         }
+
+        // the submission exists, but this member may not see it
+        abort(403);
     }
 
     /**
