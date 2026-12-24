@@ -26,7 +26,7 @@
 @endif
 
 @if(isset($page['subheading']))
-  <h1 style="margin-bottom:30px">{!! $page['subheading'] !!}</h1>
+  <h1 style="margin-bottom:30px">{{ $page['subheading'] }}</h1>
 @endif
 
 @if(isset($page['text']))

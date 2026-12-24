@@ -45,7 +45,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/gatekeepers/assignments/{request_action}/{request_id?}', [GatekeepersController::class, 'assignments']);
     Route::get('/gatekeepers/{id}/dashboard', [GatekeepersController::class, 'dashboard']);
     Route::post('/gatekeepers/revoke/{auth_id}', [GatekeepersController::class, 'revoke_auth']);
-    Route::get('/gatekeepers/{id}/revoke_all_auth', [GatekeepersController::class, 'revoke_all_auth'])->middleware(['auth', 'can:manage-gatekeepers']);
+    Route::post('/gatekeepers/{id}/revoke_all_auth', [GatekeepersController::class, 'revoke_all_auth'])->middleware(['auth', 'can:manage-gatekeepers']);
     Route::post('/gatekeepers/authorize', [GatekeepersController::class, 'grant_auth']);
 });
 
@@ -97,7 +97,8 @@ Route::middleware(['auth', 'can:manage-roles'])->group(function () {
 
 // Kiosk routes
 Route::get('/kiosk', [KioskController::class, 'index']);
-Route::post('/kiosk/authenticate', [KioskController::class, 'authenticate']);
+// each try is a guess at a fob number, so only 20 a minute from one address
+Route::post('/kiosk/authenticate', [KioskController::class, 'authenticate'])->middleware('throttle:20,1');
 Route::get('/kiosk/logout', [KioskController::class, 'logout']);
 Route::get('/kiosk/unlock', [KioskController::class, 'unlock'])->middleware(['auth', 'can:manage-keys']);
 Route::get('/kiosk/create_key', [KioskController::class, 'create_key'])->middleware(['auth', 'can:manage-keys']);
@@ -119,8 +120,8 @@ Route::middleware(['auth'])->group(function () {
 // Teams routes
 Route::middleware(['auth'])->group(function () {
     Route::get('/teams/manage', [TeamsController::class, 'manage']);
-    Route::get('/teams/training', [TeamsController::class, 'training']);
-    Route::get('/teams/training_request/{gatekeeper}', [TeamsController::class, 'training_request']);
+    // Members asking for training was never finished and is turned off; trainers still work
+    // through the requests already in the database. See TeamsController::training_request.
     Route::get('/teams/training_cancel/{request_id}', [TeamsController::class, 'training_cancel']);
     Route::post('/teams/training_pass/{request_id}', [TeamsController::class, 'training_pass']);
     Route::post('/teams/training_fail/{request_id}', [TeamsController::class, 'training_fail']);

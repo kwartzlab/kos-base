@@ -9,18 +9,23 @@ use App\Models\UserSocial;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class MembersController extends Controller
 {
+    // the people listed in the member directory, whose profiles every member can open
+    private const DIRECTORY_STATUSES = ['active', 'hiatus'];
+
     /**
      * Display a listing of the resource.
      */
     public function index($view = 'default'): View
     {
-        $users = User::where('status', 'active')->orwhere('status', 'hiatus')->orderby('first_preferred')->get();
+        $users = User::whereIn('status', self::DIRECTORY_STATUSES)->orderby('first_preferred')->get();
 
         $page_title = 'Member Directory ('.count($users).')';
 
@@ -74,6 +79,10 @@ class MembersController extends Controller
     public function edit($id): View
     {
         $user = User::findOrFail($id);
+
+        // other members see only the profiles of people in the directory; a user manager sees
+        // anyone's, and everyone sees their own. Anyone else is answered as if there were no record.
+        abort_unless($user->id == \Auth::id() || Gate::allows('manage-users') || in_array($user->status, self::DIRECTORY_STATUSES, true), 404);
 
         if ($id == \Auth::user()->id) {
             $page_title = 'My Profile';
@@ -189,19 +198,28 @@ class MembersController extends Controller
                 }
             }
 
-            // compile certs
+            // compile certs: change only what the form changed, so the audit log shows real changes
+            // (a cert of the same type and name is kept, with its expiry date updated)
             if ($request->input('certs')) {
-                // remove existing records
-                UserCert::where('user_id', $id)->delete();
-                // add form records
-                foreach ($request->input('certs') as $key => $cert) {
-                    $cert_rec = new UserCert([
-                        'type' => $cert['type'],
-                        'name' => $cert['name'],
-                        'expiry_date' => $cert['expiry_date'],
-                    ]);
-                    $user->certs()->save($cert_rec);
-                }
+                DB::transaction(function () use ($request, $user) {
+                    $existing = $user->certs()->get();
+                    $kept = [];
+                    foreach ($request->input('certs') as $cert) {
+                        $match = $existing->first(fn ($rec) => ! in_array($rec->id, $kept) && $rec->type == $cert['type'] && $rec->name == $cert['name']);
+                        if ($match != null) {
+                            $match->expiry_date = $cert['expiry_date'];
+                            $match->save();
+                            $kept[] = $match->id;
+                        } else {
+                            $user->certs()->save(new UserCert([
+                                'type' => $cert['type'],
+                                'name' => $cert['name'],
+                                'expiry_date' => $cert['expiry_date'],
+                            ]));
+                        }
+                    }
+                    $existing->whereNotIn('id', $kept)->each->delete();
+                });
             }
 
             $user->pronouns = $request->input('pronouns');
