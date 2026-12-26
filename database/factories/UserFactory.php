@@ -22,7 +22,7 @@ class UserFactory extends Factory
             'last_name' => $lastName,
             'first_preferred' => null,
             'last_preferred' => null,
-            'email' => "$firstName.$lastName@example.com",
+            'email' => "$firstName.$lastName.".self::$memberIdIncrement.'@example.com',
             'password' => $password ?: $password = bcrypt('secret'),
             'status' => 'active',
             'member_id' => self::$memberIdIncrement,

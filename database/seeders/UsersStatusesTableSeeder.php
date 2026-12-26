@@ -36,7 +36,8 @@ class UsersStatusesTableSeeder extends Seeder
             ])
             ->get()
             ->each(function (User $user) {
-                $appliedDate = now()->subDays(random_int(5, 1460));
+                // at least two weeks ago: being approved takes up to a week, and any later status needs time after that
+                $appliedDate = now()->subDays(random_int(14, 1460));
                 UserStatus::query()->create([
                     'user_id' => $user->id,
                     'status' => UserStatus::STATUS_APPLICANT,

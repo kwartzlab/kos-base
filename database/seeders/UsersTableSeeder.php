@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Role;
 use App\Models\User;
+use App\Models\UserRole;
 use App\Models\UserStatus;
 use Illuminate\Database\Seeder;
 
@@ -17,8 +18,7 @@ class UsersTableSeeder extends Seeder
             'email' => 'superuser-dev@kwartzlab.ca',
         ]);
 
-        $superuserUser->roles(true)
-            ->attach(Role::query()->where('name', Role::ROLE_SUPERUSER_NAME)->firstOrFail());
+        $this->assignRole($superuserUser, Role::ROLE_SUPERUSER_NAME);
 
         $bodUser = User::factory()->active()->create([
             'first_name' => 'BoD',
@@ -26,8 +26,7 @@ class UsersTableSeeder extends Seeder
             'email' => 'bod-dev@kwartzlab.ca',
         ]);
 
-        $bodUser->roles(true)
-            ->attach(Role::query()->where('name', Role::ROLE_BOD_NAME)->firstOrFail());
+        $this->assignRole($bodUser, Role::ROLE_BOD_NAME);
 
         $keyFobAssignerUser = User::factory()->active()->create([
             'first_name' => 'Key Fob Assigner',
@@ -35,8 +34,7 @@ class UsersTableSeeder extends Seeder
             'email' => 'kfa-dev@kwartzlab.ca',
         ]);
 
-        $keyFobAssignerUser->roles(true)
-            ->attach(Role::query()->where('name', Role::ROLE_KEY_FOB_ASSIGNER_NAME)->firstOrFail());
+        $this->assignRole($keyFobAssignerUser, Role::ROLE_KEY_FOB_ASSIGNER_NAME);
 
         $bookkeeperUser = User::factory()->active()->create([
             'first_name' => 'Bookkeeper',
@@ -44,8 +42,7 @@ class UsersTableSeeder extends Seeder
             'email' => 'bookkeeper-dev@kwartzlab.ca',
         ]);
 
-        $bookkeeperUser->roles(true)
-            ->attach(Role::query()->where('name', Role::ROLE_BOOKKEEPER_NAME)->firstOrFail());
+        $this->assignRole($bookkeeperUser, Role::ROLE_BOOKKEEPER_NAME);
 
         $this->createUsers(UserStatus::STATUS_ACTIVE, 50);
         $this->createUsers(UserStatus::STATUS_INACTIVE, 20);
@@ -57,6 +54,15 @@ class UsersTableSeeder extends Seeder
         $this->createUsers(UserStatus::STATUS_APPLICANT_DENIED, 5);
         $this->createUsers(UserStatus::STATUS_APPLICANT, 5);
         $this->createUsers(UserStatus::STATUS_INACTIVE_IN_MEMORIAM, 5);
+    }
+
+    // creates the record the way the role page does, so it has the date it was assigned
+    private function assignRole(User $user, string $roleName): void
+    {
+        UserRole::query()->create([
+            'user_id' => $user->id,
+            'role_id' => Role::query()->where('name', $roleName)->firstOrFail()->id,
+        ]);
     }
 
     private function createUsers(string $status, int $count = 1): void

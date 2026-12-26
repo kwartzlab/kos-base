@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             KeysTableSeeder::class,
             FormsTableSeeder::class,
             GatekeepersTableSeeder::class,
+            GatekeeperAccessTableSeeder::class,
         ]);
     }
 }
