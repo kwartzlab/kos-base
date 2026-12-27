@@ -1,0 +1,17 @@
+# kOS documentation
+
+Start with the [overview](overview.md). It explains what kOS does in plain language, for anyone. To set up a development copy, use the [main README](../README.md).
+
+For developers, in a good reading order:
+
+| Page | What it covers |
+| --- | --- |
+| [Data model](architecture/data-model.md) | Members, doors, tools, teams and forms, how status changes, and what is audited |
+| [Request flow](architecture/request-flow.md) | How pages, forms, API calls and scheduled jobs run, and where to add new code |
+| [Access control](architecture/access-control.md) | Login, roles, tool authorizations, and how doors and tools stay in sync |
+| [Integrations](architecture/integrations.md) | Slack, email, calendar, photos, and the API for other programs |
+| [Deployment](architecture/deployment.md) | Local development, tests, what happens after a merge, and how to undo it |
+
+[Decision records](decisions/README.md) are for the reasons behind larger changes. None has been written yet.
+
+The overview and the pages in the table name the commit they describe. If a page and the code disagree, trust the code, and please correct the page.
