@@ -1,0 +1,105 @@
+# Access control
+
+This page explains who can do what in kOS: logging in, website permissions, permission to use a tool, and how doors and tools learn whose fob to accept. It is for developers working on any of those. Changes here fall under the sensitive areas in [GOVERNANCE.md](../../GOVERNANCE.md#sensitive-areas).
+
+Describes kwartzlab/kos-base main at 55bd205, 2026-12-24.
+
+## Two separate systems
+
+kOS answers two different questions, with different tables and different code:
+
+| Question | Decided by | Tables |
+| --- | --- | --- |
+| What may this person do **on the website**? | Roles and permissions, and for some pages the person's place on a team | `roles`, `role_permissions`, `user_roles`, `team_assignments` |
+| Which **doors and tools** may this person use? | Member status, tool authorizations, and the gatekeeper's own settings | `users`, `user_flags`, `keys`, `gatekeepers`, `authorizations` |
+
+A role never opens a door, and a tool authorization never opens a web page.
+
+## Logging in
+
+Members log in to the website with their email address and password, using Laravel's standard login. Accounts are created by the membership application, not by self-registration. The kiosk is a set of touch-screen pages for assigning fobs, which needs the `manage-keys` permission.
+
+Only members whose status is `active` or `hiatus` stay logged in. The [CheckUserStatus](../../app/Http/Middleware/CheckUserStatus.php) middleware checks this on every web request and logs out anyone else, so once a suspension is in effect, the member's next click logs them out.
+
+Programs that use the API identify themselves with a token instead; see [Integrations](integrations.md).
+
+## Roles and permissions
+
+A **role** is a named group of permissions, such as the seeded "BoD" role. A **permission** is a pair of an object and an operation, such as `users` and `manage`. A member can hold several roles, and has every permission that any of them grants.
+
+This diagram shows how a permission check is answered.
+
+```mermaid
+flowchart LR
+    check["Route, controller, view or menu asks a gate"] --> super{"Member has role 1?"}
+    super -- yes --> allow["Allowed"]
+    super -- no --> gate["Gate in AppServiceProvider"]
+    gate --> query["User::is_allowed looks for object + operation in the member's roles"]
+    query -- found --> allow
+    query -- "not found" --> deny["Refused"]
+```
+
+The pieces are:
+
+- [config/acl.php](../../config/acl.php) lists the permissions that the role editing page offers.
+- [AppServiceProvider](../../app/Providers/AppServiceProvider.php) defines the **gates**, Laravel's named checks, such as `manage-users`. Most ask for one permission. `manage-users-keys` and `does-admin` pass if the member has any one of several.
+- [RoleController](../../app/Http/Controllers/RoleController.php) is where roles are edited and given to members.
+
+The role with id 1 is the superuser role. It passes every gate without needing any permissions, and kOS will not delete it or remove its last member.
+
+Some decisions are not about roles. Team leads can edit their own team, except for who leads it, and approved trainers can pass training requests for their own tool. Those checks are methods on [Team](../../app/Models/Team.php) and [Gatekeeper](../../app/Models/Gatekeeper.php), called from the controllers.
+
+To add a page that only some roles can see, follow the steps in [Request flow](request-flow.md#where-to-add-new-code).
+
+## Permission to use a tool
+
+A **tool authorization** is a row in `authorizations` that links one member to one gatekeeper. A member gets one in either of two ways:
+
+- They ask for training, and an approved trainer for that tool marks the request as passed. These pages are not linked from the menu.
+- An approved trainer for that tool adds it directly, from the tool's dashboard page.
+
+Approved trainers can also revoke it there. Someone with the `manage-gatekeepers` permission can also add and revoke authorizations.
+
+An authorization does not expire, and is not removed when the member's status changes. Instead, status is checked separately each time a gatekeeper asks for its list.
+
+## How doors and tools stay in sync
+
+Gatekeepers call kOS; nothing in this repository calls them. Each device identifies itself, and only devices whose status is `enabled` are accepted. [KeysController](../../app/Http/Controllers/KeysController.php) handles three kinds of request: fetch the list of accepted fobs, send recorded fob use, and a simple check-in. A device can report its current status along with any of them.
+
+This diagram shows the exchange around one use of a tool. The two notes describe steps inside the device, whose firmware is not in this repository. They are based on a comment in `KeysController`, which says the device syncs the list to its own local database.
+
+```mermaid
+sequenceDiagram
+    participant M as Member
+    participant G as Gatekeeper
+    participant K as kOS KeysController
+    participant D as Database
+    G->>K: Ask for accepted fobs
+    K->>D: Find active, authorized members' fobs
+    K-->>G: List of fobs
+    Note over G: Keeps the list locally
+    M->>G: Tap fob
+    Note over G: Decides using its own list
+    G->>K: Report that the tool is in use
+    K->>D: Update gatekeeper_statuses
+    G->>K: Send recorded fob use
+    K->>D: Add rows to authentications
+```
+
+A fob is on a gatekeeper's list when all of these are true:
+
+1. Its owner's status is `active`. Members on hiatus are left out.
+2. Its owner does not have the `keys_disabled` flag.
+3. The gatekeeper is a *default* gatekeeper, **or** its owner has an authorization for it. If the gatekeeper shares another's, that other gatekeeper's authorizations are checked instead, and any recorded for this one are ignored.
+
+Devices pick up changes the next time they ask for their list.
+
+Fob use appears in the Member Activity report once the device has sent it. The dashboard's activity chart counts only the gatekeepers set as entrances.
+
+## Good to know before changing this
+
+- **Only superusers can manage forms.** The `forms` permission on the role page has no effect. [PermissionsTest](../../tests/Feature/Http/PermissionsTest.php) records this as expected.
+- **Reports need two permissions each:** `reports` with `manage` to reach the reports area, and another one for the particular report.
+- **Refusals look different from place to place.** Checks on a route answer with a 403 page. Checks inside controllers may redirect with an error message, answer with JSON, or give a 403 as well.
+- **The device API reports its result in the response body, not in the HTTP status.** The device firmware reads the body, so keep it that way. See [KeysControllerTest](../../tests/Feature/Http/Controllers/KeysControllerTest.php).
+- **Every new address must require a login or be listed as public.** A test in [PermissionsTest](../../tests/Feature/Http/PermissionsTest.php) requests every web address without logging in, and fails if an unlisted one answers. [ApiTest](../../tests/Feature/Http/Controllers/Api/ApiTest.php) does the same for API addresses and tokens.
