@@ -64,7 +64,16 @@ An authorization does not expire, and is not removed when the member's status ch
 
 ## How doors and tools stay in sync
 
-Gatekeepers call kOS; nothing in this repository calls them. Each device identifies itself, and only devices whose status is `enabled` are accepted. [KeysController](../../app/Http/Controllers/KeysController.php) handles three kinds of request: fetch the list of accepted fobs, send recorded fob use, and a simple check-in. A device can report its current status along with any of them.
+Gatekeepers call kOS; nothing in this repository calls them. Each device identifies itself, and only devices whose status is `enabled` are accepted. [KeysController](../../app/Http/Controllers/KeysController.php) handles three kinds of request, and a device can report its current status along with any of them:
+
+| The device sends | kOS answers with | What kOS does with it |
+| --- | --- | --- |
+| A request for the accepted fobs | The list | Builds the list for that device, by the rules below |
+| Records of fob use: the fob, the result, the times and a note | OK, once all are saved | Looks up the member who has each fob. A fob it does not know is stored without a member |
+| A check-in | Nothing more | Notes that the device was seen, as it does for every accepted request |
+| Its status, such as online or in use | Nothing more | Updates the device's last status. For "in use", it also looks up the member and stores the start time |
+
+Answers also carry a result code, a short text and the time on the kOS server. On the dashboard page of a door or tool lockout, the Last Seen box turns red when the device has been out of contact for a while.
 
 This diagram shows the exchange around one use of a tool. The two notes describe steps inside the device, whose firmware is not in this repository. They are based on a comment in `KeysController`, which says the device syncs the list to its own local database.
 
@@ -80,7 +89,7 @@ sequenceDiagram
     Note over G: Keeps the list locally
     M->>G: Tap fob
     Note over G: Decides using its own list
-    G->>K: Report that the tool is in use
+    G->>K: Can report that the tool is in use
     K->>D: Update gatekeeper_statuses
     G->>K: Send recorded fob use
     K->>D: Add rows to authentications
@@ -92,9 +101,9 @@ A fob is on a gatekeeper's list when all of these are true:
 2. Its owner does not have the `keys_disabled` flag.
 3. The gatekeeper is a *default* gatekeeper, **or** its owner has an authorization for it. If the gatekeeper shares another's, that other gatekeeper's authorizations are checked instead, and any recorded for this one are ignored.
 
-Devices pick up changes the next time they ask for their list.
+kOS works out the list again for every request, so a change is in the next list a device asks for.
 
-Fob use appears in the Member Activity report once the device has sent it. The dashboard's activity chart counts only the gatekeepers set as entrances.
+Fob use with a start time appears in the Member Activity report once the device has sent it. The dashboard's activity chart counts only the gatekeepers set as entrances.
 
 ## Good to know before changing this
 
