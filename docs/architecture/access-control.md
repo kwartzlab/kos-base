@@ -60,7 +60,7 @@ A **tool authorization** is a row in `authorizations` that links one member to o
 
 Approved trainers can also revoke it there. Someone with the `manage-gatekeepers` permission can also add and revoke authorizations.
 
-An authorization does not expire, and is not removed when the member's status changes. Instead, status is checked separately each time a gatekeeper asks for its list.
+An authorization does not expire, and is not removed when the member's status changes. Instead, status is checked separately each time a gatekeeper asks for its list. So during a hiatus a member's authorizations are on hold, and they work again when the member is active. That is intended. When someone leaves, the intent is that their authorizations are removed; that part is not built yet.
 
 ## How doors and tools stay in sync
 
@@ -107,7 +107,7 @@ Fob use with a start time appears in the Member Activity report once the device 
 
 ## Good to know before changing this
 
-- **Only superusers can manage forms.** The `forms` permission on the role page has no effect. [PermissionsTest](../../tests/Feature/Http/PermissionsTest.php) records this as expected.
+- **Only superusers can manage forms.** The `forms` permission on the role page has no effect, because no gate reads it. The intent is that it works for any role that has it. A fix also has to change [PermissionsTest](../../tests/Feature/Http/PermissionsTest.php), which expects only superusers to get in.
 - **Reports need two permissions each:** `reports` with `manage` to reach the reports area, and another one for the particular report.
 - **Refusals look different from place to place.** Checks on a route answer with a 403 page. Checks inside controllers may redirect with an error message, answer with JSON, or give a 403 as well.
 - **The device API reports its result in the response body, not in the HTTP status.** The device firmware reads the body, so keep it that way. See [KeysControllerTest](../../tests/Feature/Http/Controllers/KeysControllerTest.php).

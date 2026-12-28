@@ -71,7 +71,7 @@ The one thing a client can change is an outbox entry, which it marks as done or 
 
 ### The membership program
 
-[kwartzlab-membership-automation](https://github.com/kwartzlab/kwartzlab-membership-automation) is a separate Python program that helps the membership coordinator. It is the only API client we found, and it does not use the member status changes, so there may be others. This section describes its `main` at ea0c420, 2026-11-30. It does not use the kOS database.
+[kwartzlab-membership-automation](https://github.com/kwartzlab/kwartzlab-membership-automation) is a separate Python program that helps the membership coordinator. It is believed to be the only program that uses the API today. It does not use the member status changes. This section describes its `main` at ea0c420, 2026-11-30. It does not use the kOS database.
 
 | What is sent | Direction | What for |
 | --- | --- | --- |

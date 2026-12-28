@@ -75,7 +75,7 @@ The API is read-only, with one exception: a client can mark an outbox entry as p
 | Daily at 1:00 | `process:userstatus` | Applies member status changes that have come due |
 | 1st of the month, 00:05 | `generate:recentmembersemail` | Emails the administrators a list of active members with more than three door records in the past month |
 
-Laravel's scheduler only runs if something outside the application starts it every minute, normally cron. That setup is not in this repository, so it has to exist on the server. The Docker development environment does not start the scheduler. To run a job locally, call its command by hand.
+Laravel's scheduler only runs if something outside the application starts it every minute, normally cron. That setup is not in this repository, so it has to exist on the server. **To be confirmed:** production is believed to use cron. The Docker development environment does not start the scheduler. To run a job locally, call its command by hand.
 
 Other commands in [app/Console/Commands](../../app/Console/Commands) are run by a person when needed: managing API tokens and member flags, sending application emails again, rebuilding photo thumbnails, and one-time data fixes. `php artisan list` shows them all.
 

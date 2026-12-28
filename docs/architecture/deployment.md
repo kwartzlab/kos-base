@@ -26,7 +26,11 @@ Every push to any branch also runs [trufflehog.yaml](../../.github/workflows/tru
 
 ## What happens after a merge
 
-**Merging to `main` is meant to put the change live**, according to [GOVERNANCE.md](../../GOVERNANCE.md). This diagram shows the parts that can be seen in the repository. The dotted line is the one step that is not.
+**Merging to `main` is meant to put the change live**, according to [GOVERNANCE.md](../../GOVERNANCE.md).
+
+**As of December 28, 2026, automatic deploys are switched off** until the production server is upgraded. Production does not run in Docker containers. To be confirmed: until then, a maintainer deploys by hand.
+
+This diagram shows how an automatic deploy is designed to work, as far as the repository shows it. The dotted line is the one step that is not in the repository.
 
 ```mermaid
 flowchart TD
@@ -46,13 +50,15 @@ The deploy itself does not use the Docker image or the version tag. It updates t
 4. It clears and rebuilds Laravel's caches, then runs new database migrations.
 5. It ends maintenance mode.
 
-The script's output is written to Laravel's log, and ends with "Deployment finished!" if every step worked. After a merge, read the log, then open the login page to check that the site is back. The address `/up` answers with status 200 if the application starts, but it does so during maintenance mode too, so it is not enough on its own.
+The intent is that a merge starts the tests, that the deploy waits for them, and that someone is alerted if it fails. The repository does not do this yet: no workflow runs the tests on `main`, and a deploy only writes to the log.
 
-The [README](../../README.md#current-deploy-process) describes an older, manual way: signing in to the server and running the same script.
+The script's output ends with "Deployment finished!" if every step worked. An automatic deploy writes it to Laravel's log. After a deploy, read the output, then open the login page to check that the site is back. The address `/up` answers with status 200 if the application starts, but it does so during maintenance mode too, so it is not enough on its own.
+
+The [README](../../README.md#current-deploy-process) describes the manual way: signing in to the server and running the same script. The output then appears in the terminal.
 
 ## Undoing a change
 
-`GOVERNANCE.md` asks you to revert first and diagnose second. A revert goes through a pull request and deploys on merge like any other change.
+`GOVERNANCE.md` asks you to revert first and diagnose second. A revert goes through a pull request and is deployed like any other change.
 
 **A revert does not undo database changes.** `deploy.sh` only runs migrations forward. If the change you are reverting added a migration, the new column or table stays, and the older code has to be able to work with it.
 
