@@ -13,7 +13,7 @@ flowchart LR
     kos["kOS"] -- "applicant announcements" --> slack["Slack"]
     kos -- "email" --> mail["Mail server"]
     calendar["Google Calendar"] -- "upcoming events" --> kos
-    kos <-- "submissions and status changes out, results back" --> client["API clients"]
+    kos <-- "submissions and member details out, results back" --> client["API clients"]
     github["GitHub"] -- "deploy webhook" --> kos
     gatekeepers["Gatekeepers"] <-- "fob use and status in, accepted fobs out" --> kos
 ```
@@ -24,7 +24,7 @@ Secrets and server-specific values are read from the server's `.env` file throug
 
 kOS uses Slack in two ways.
 
-**Announcing applicants.** When a membership application is submitted, [KosBot](../../app/Services/Slack/KosBot.php) posts the applicant's name and the date to one channel. It uses a small client of our own, [Slack](../../app/Services/Slack/Slack.php), which only sends messages.
+**Announcing applicants.** When a membership application is submitted, [KosBot](../../app/Services/Slack/KosBot.php) posts the applicant's name and the date to one channel. This is separate from the [membership program](#the-membership-program), which posts the application itself. KosBot uses a small client of our own, [Slack](../../app/Services/Slack/Slack.php), which only sends messages.
 
 **Inviting new members.** When an administrator records a change to `active` for an applicant or a former member, kOS can email them an invitation. The link in it leads back to kOS, which checks that the person is an active member and then forwards them to the Slack workspace's invitation page. This is off unless the server turns it on. The code is in `UsersController::update_status`, [SlackInvite](../../app/Mail/SlackInvite.php) and [SlackInviteRequest](../../app/Http/Requests/SlackInviteRequest.php).
 
@@ -60,14 +60,32 @@ The only files kOS stores for its users are photos of members, teams and gatekee
 
 ## The API and its clients
 
-Other programs can collect information from kOS through the API. The commit that added the member and outbox endpoints, [4131587](https://github.com/kwartzlab/kos-base/commit/4131587), describes it as "controllers and endpoints needed for membership coordinator slack app". Those programs are not in this repository.
-
-A client can read:
+Other programs can collect information from kOS through the API. A client can read:
 
 - basic member details
 - form submissions
 - member status changes, past and upcoming
 - the outbox
+
+The one thing a client can change is an outbox entry, which it marks as done or failed.
+
+### The membership program
+
+[kwartzlab-membership-automation](https://github.com/kwartzlab/kwartzlab-membership-automation) is a separate Python program that helps the membership coordinator. It is the only API client we found, and it does not use the member status changes, so there may be others. This section describes its `main` at ea0c420, 2026-11-30. It does not use the kOS database.
+
+| What is sent | Direction | What for |
+| --- | --- | --- |
+| The next outbox entry, with the answers on the form | kOS to program | Post it to Slack for members' feedback |
+| Done, or failed with the time and the error | Program to kOS | Close the outbox entry, or have it offered again later |
+| One form submission or outbox entry, by its number | kOS to program | Handle an application again, or show its answers if the program has no saved copy |
+| Basic member details and status | kOS to program | Email applicants, set up Google Workspace accounts, and compare Slack and Google accounts with the membership |
+
+What each side checks:
+
+- **kOS** checks the program's token on every request, and refuses one that is unknown, expired or revoked.
+- **The program** gives up if kOS is silent for 10 seconds, and treats an HTTP error as a failure, except "not found" for a single record or the next entry. When no entry is waiting, it asks again after 30 seconds. After an entry or an error, it asks again after about five. The 10 and 30 seconds are settings.
+
+The program does not tell kOS how an application ended. Sending an acceptance email from Slack does not make anyone a member: an administrator still changes their status in kOS.
 
 ### The outbox
 
@@ -103,5 +121,5 @@ Pages load some scripts, styles and fonts from public hosts, including cdnjs and
 - **Slack and email run inside the request that causes them.** Queued emails do too, unless the server sets `QUEUE_CONNECTION` to a real queue. A slow service makes the person submitting an application wait, and one that fails can leave the application half saved. See [Request flow](request-flow.md#good-to-know-before-changing-this).
 - **The calendar is asked during the dashboard request**, and `DashboardController` does not handle an error from it.
 - **The invitation email is sent when the change is recorded, not when it takes effect.** The link does not work until the member's status is `active`, so a change dated next week sends a link that is refused until then.
-- **Outbox entries are offered one at a time, but not reserved.** Two clients that ask at the same moment get the same entry.
+- **Outbox entries are offered one at a time, but not reserved.** Two clients that ask at the same moment get the same entry. The membership program marks an entry as done only after posting it, so an application can be posted to Slack again if a later step fails.
 - **`.env.example` lists settings for a mailing list feature that has no code on `main`.** Setting them has no effect.
