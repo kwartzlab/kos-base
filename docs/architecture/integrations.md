@@ -18,7 +18,7 @@ flowchart LR
     gatekeepers["Gatekeepers"] <-- "fob use and status in, accepted fobs out" --> kos
 ```
 
-Secrets and server-specific values are read from the server's `.env` file through the files in [config](../../config). [.env.example](../../.env.example) lists many of them, without real secrets. Gatekeepers are covered in [Access control](access-control.md), and the deploy webhook in [Deployment](deployment.md).
+Secrets and server-specific values are read from the server's `.env` file through the files in [config](../../config). [.env.example](../../.env.example) lists many of them, without real secrets. Gatekeepers are covered in [Access control](access-control.md) and [Gatekeepers](gatekeepers.md), and the deploy webhook in [Deployment](deployment.md).
 
 ## Slack
 

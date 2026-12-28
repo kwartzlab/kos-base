@@ -9,6 +9,7 @@ For developers, in a good reading order:
 | [Data model](architecture/data-model.md) | Members, doors, tools, teams and forms, how status changes, and what is audited |
 | [Request flow](architecture/request-flow.md) | How pages, forms, API calls and scheduled jobs run, and where to add new code |
 | [Access control](architecture/access-control.md) | Login, roles, tool authorizations, and how doors and tools stay in sync |
+| [Gatekeepers](architecture/gatekeepers.md) | What the devices on doors and tools do with data from kOS, and what they send back |
 | [Integrations](architecture/integrations.md) | Slack, email, calendar, photos, and the API for other programs |
 | [Deployment](architecture/deployment.md) | Local development, tests, what happens after a merge, and how to undo it |
 

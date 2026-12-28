@@ -47,7 +47,7 @@ flowchart LR
 - **The website** is what people see. It also answers the doors, the tools and other programs.
 - **The database** holds the records.
 - **The nightly job** applies membership changes on the day they are due.
-- **Doors and tools** each have a small device, called a gatekeeper. It keeps its own copy of the accepted fobs, which it gets from kOS. Its own software is not part of this repository.
+- **Doors and tools** each have a small device, called a gatekeeper. It keeps its own copy of the accepted fobs, which it gets from kOS. Its own software is in separate projects; see [Gatekeepers](architecture/gatekeepers.md).
 - **Other programs** are separate projects that use the kOS API. The [membership program](architecture/integrations.md#the-membership-program) posts form submissions, such as applications, to Slack for feedback, and helps the membership coordinator with emails and accounts.
 - **Slack, email and Google Calendar** are outside services. kOS announces applicants on Slack, sends email, and shows upcoming events from the calendar (on the live site only).
 

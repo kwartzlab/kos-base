@@ -75,7 +75,7 @@ Gatekeepers call kOS; nothing in this repository calls them. Each device identif
 
 Answers also carry a result code, a short text and the time on the kOS server. On the dashboard page of a door or tool lockout, the Last Seen box turns red when the device has been out of contact for a while.
 
-This diagram shows the exchange around one use of a tool. The two notes describe steps inside the device, whose firmware is not in this repository. They are based on a comment in `KeysController`, which says the device syncs the list to its own local database.
+This diagram shows the exchange around one use of a tool. The two notes describe steps inside the device, which [Gatekeepers](gatekeepers.md) explains.
 
 ```mermaid
 sequenceDiagram
