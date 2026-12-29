@@ -43,6 +43,13 @@ Two things to know about how kOS uses it:
 
 [Request flow](request-flow.md) follows each of these through the code.
 
+## Why it is built this way
+
+- **Pages are drawn on the server, with little JavaScript.** That keeps kOS simple enough for volunteers to maintain. It is an internal tool, so it does not need a separate front-end application.
+- **Doors and tools use an API that has no pages.** The code that decides whose fob is accepted is small and can be tested alone, and a change to how the webapp looks cannot affect who gets in.
+- **Status is a history, not one field.** kOS can show how someone got to where they are, and changes can be planned ahead. See [Data model](data-model.md#how-a-members-status-changes).
+- **Submitted forms wait in an outbox for other programs.** A program that is slow or offline does not hold up the person submitting the form, and can try again later. See [Integrations](integrations.md#the-outbox).
+
 ## Links to other sites
 
 Links to outside documentation are kept on this page, so a broken one is easy to find and fix. Link to the official documentation for the version we use, not to blog posts, which go out of date sooner. When we move to a new major version of a tool, update its row.

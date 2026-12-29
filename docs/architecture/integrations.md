@@ -30,7 +30,7 @@ Settings for both are in the `slack` section of [config/services.php](../../conf
 
 ## Email
 
-Email goes out through SMTP unless the server's `.env` sets `MAIL_MAILER` to another of Laravel's mailers. The default is in [config/mail.php](../../config/mail.php). kOS sends:
+Email goes out through SMTP unless the server's `.env` sets `MAIL_MAILER` to another of Laravel's mailers. The default is in [config/mail.php](../../config/mail.php). Port 465 is encrypted from the start; a mail server that expects that on another port needs `MAIL_SCHEME=smtps`. kOS sends:
 
 | Email | Sent to | When |
 | --- | --- | --- |

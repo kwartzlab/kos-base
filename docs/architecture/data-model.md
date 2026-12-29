@@ -48,7 +48,9 @@ Two of these names are easy to misread:
 - `authorizations` records **who may use which tool**. It has nothing to do with webapp permissions.
 - `authentications` records **fob use reported by gatekeepers**. It has nothing to do with logging in to the webapp.
 
-A **key** is a fob. A gatekeeper has a type (doorway, tool lockout or training module) and can be marked as a *default* gatekeeper, which means it accepts every active member whose fobs are not disabled, and no authorizations are needed. A gatekeeper can also borrow another one's authorizations through its `shared_auth` column, so that identical tools share one list.
+A **key** is a fob. Each fob belongs to one member at a time, and removing it from a member deletes its row. Past records of its use keep the member they were matched to.
+
+A gatekeeper has a type (doorway, tool lockout or training module) and can be marked as a *default* gatekeeper, which means it accepts every active member whose fobs are not disabled, and no authorizations are needed. A gatekeeper can also borrow another one's authorizations through its `shared_auth` column, so that identical tools share one list.
 
 ## Teams and training
 
@@ -90,10 +92,12 @@ A form's questions are JSON on the form, and each submission keeps its own copy 
 
 ## How a member's status changes
 
-Status is stored twice, for two purposes:
+Status is stored twice, so that kOS can show how someone got to where they are and plan changes ahead:
 
 - `users.status` is the status **now**. Almost all code reads this one.
 - `user_statuses` is the **dated history**, including changes planned for the future. Its `created_at` column is the date the change takes effect, not the date it was entered.
+
+To change someone's status, add a row to the history. If you change only `users.status`, the nightly job sets it back to what the history says.
 
 The membership application writes both when it creates an applicant. After that, [UserStatusTrait](../../app/Traits/UserStatusTrait.php) keeps them in step. It finds the latest history row dated today or earlier and, if it differs from `users.status`, copies it across. It also records the admission date when an applicant becomes active, and the withdrawal date when a member leaves. It runs in two places: straight after an administrator records or deletes a change in [UsersController::update_status](../../app/Http/Controllers/UsersController.php), and every night at 1:00 for everyone, in the [process:userstatus](../../app/Console/Commands/ProcessUserStatusUpdates.php) command.
 
@@ -119,7 +123,7 @@ stateDiagram-v2
     closed --> applicant : re-applies (some)
 ```
 
-The four statuses for having left are `inactive`, `inactive-abandoned`, `inactive-in-memoriam` and `terminated`. Some people who have left, or whose application was abandoned, can apply again and keep their old record.
+The four statuses for having left are `inactive`, which the webapp shows as "Withdrawn", `inactive-abandoned`, `inactive-in-memoriam` and `terminated`. [Access control](access-control.md#what-a-status-change-does) lists what each status allows. Some people who have left, or whose application was abandoned, can apply again and keep their old record.
 
 ### Example: a hiatus
 

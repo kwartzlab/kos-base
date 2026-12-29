@@ -4,7 +4,7 @@ This page explains what kOS does, who uses it and what its main parts are. It is
 
 ## What kOS does
 
-kOS is the system behind the kwartzlab makerspace. It keeps four things in one place:
+kOS (KwartzlabOS, pronounced "chaos") is the system behind the kwartzlab makerspace. It keeps four things in one place:
 
 - **Who the members are**, from their application to the day they leave.
 - **Who can get in.** Members open doors by tapping a fob, and kOS decides whose fobs are active at any time.

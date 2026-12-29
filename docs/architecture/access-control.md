@@ -58,7 +58,20 @@ A **tool authorization** is a row in `authorizations` that links one member to o
 
 Approved trainers can also revoke it there. Someone with the `manage-gatekeepers` permission can also add and revoke authorizations.
 
-An authorization does not expire, and is not removed when the member's status changes. Instead, status is checked separately each time a gatekeeper asks for its list. So during a hiatus a member's authorizations stay on record but do not work, and they work again when the member is active. **To be confirmed:** whether a hiatus should keep authorizations or clear them. They also stay on record when someone leaves; see issue [#54](https://github.com/kwartzlab/kos-base/issues/54).
+An authorization does not expire, and is not removed when the member's status changes. Instead, status is checked separately each time a gatekeeper asks for its list. See [What a status change does](#what-a-status-change-does).
+
+## What a status change does
+
+A status change decides whether someone's fob works and whether they can log in. It does not remove anything else:
+
+| Status | Fob works | Can log in | Tool authorizations, team roles and webapp roles |
+| --- | --- | --- | --- |
+| Active | Yes | Yes | In use |
+| On hiatus | No | Yes | Kept |
+| Suspended | No | No | Kept |
+| Withdrawn, abandoned, in memoriam or terminated | No | No | Still on record until someone removes them; see issue [#54](https://github.com/kwartzlab/kos-base/issues/54) |
+
+Keeping them during a hiatus or a suspension is intended: the member picks up where they left off.
 
 ## How doors and tools stay in sync
 
