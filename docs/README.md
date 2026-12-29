@@ -14,6 +14,8 @@ For developers, in a good reading order:
 | [Integrations](architecture/integrations.md) | Slack, email, calendar, photos, and the API for other programs |
 | [Deployment](architecture/deployment.md) | Local development, tests, what happens after a merge, and how to undo it |
 
+Before you open a pull request, read the [rules for tests and documentation](RULES.md).
+
 [Decision records](decisions/README.md) are for the reasons behind larger changes. None has been written yet.
 
-These pages describe the code on the same branch as they are. When a change makes a page wrong, update the page in the same pull request. If a page and the code disagree, trust the code, and please correct the page.
+These pages describe the code on the same branch as they are. If a page and the code disagree, trust the code, and please correct the page.
