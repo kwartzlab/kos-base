@@ -2,8 +2,6 @@
 
 This page describes the main things kOS stores, how they relate, how a member's status changes over time, and which changes are written to the audit log. It is for developers who are about to read or change the models or the database.
 
-Describes kwartzlab/kos-base main at 55bd205, 2026-12-24.
-
 ## The application enforces the relationships, not the database
 
 The [migrations](../../database/migrations) declare a single foreign key, from the form submission outbox to form submissions. Every other relationship exists only as a method on an Eloquent model in [app/Models](../../app/Models), or as a query in a controller. The database will accept a row that points at a member who does not exist, and, apart from that one key, deleting a record does not clean up the rows that refer to it unless a controller does so.
@@ -28,7 +26,7 @@ erDiagram
     }
 ```
 
-The `users` row holds identity, contact details, a photo name, notes and key dates such as admission. Flags are on/off switches, such as `keys_disabled`, listed in [config/kwartzlabos.php](../../config/kwartzlabos.php). Roles decide most of what a member may do on the website, and are covered in [Access control](access-control.md).
+The `users` row holds identity, contact details, a photo name, notes and key dates such as admission. Flags are on/off switches, such as `keys_disabled`, listed in [config/kwartzlabos.php](../../config/kwartzlabos.php). Roles decide most of what a member may do in the webapp, and are covered in [Access control](access-control.md).
 
 ## Doors and tools
 
@@ -47,8 +45,8 @@ erDiagram
 
 Two of these names are easy to misread:
 
-- `authorizations` records **who may use which tool**. It has nothing to do with website permissions.
-- `authentications` records **fob use reported by gatekeepers**. It has nothing to do with logging in to the website.
+- `authorizations` records **who may use which tool**. It has nothing to do with webapp permissions.
+- `authentications` records **fob use reported by gatekeepers**. It has nothing to do with logging in to the webapp.
 
 A **key** is a fob. A gatekeeper has a type (doorway, tool lockout or training module) and can be marked as a *default* gatekeeper, which means it accepts every active member whose fobs are not disabled, and no authorizations are needed. A gatekeeper can also borrow another one's authorizations through its `shared_auth` column, so that identical tools share one list.
 
@@ -127,12 +125,14 @@ The four statuses for having left are `inactive`, `inactive-abandoned`, `inactiv
 
 1. An administrator enters a start date and an end date. kOS writes two history rows: `hiatus` on the start date and `active` on the end date.
 2. If the start date is today or earlier, and the end date is still to come, `users.status` becomes `hiatus` at once. If the start date is in the future, the nightly job makes the change on that day.
-3. While on hiatus, the member's fobs are left out of the lists kOS sends to doors and tools. The member can still log in to the website, and their fobs and tool authorizations stay on record.
+3. While on hiatus, the member's fobs are left out of the lists kOS sends to doors and tools. The member can still log in to the webapp, and their fobs and tool authorizations stay on record.
 4. On the end date the nightly job sets the member back to `active`, and their fobs are included again, unless they have been disabled.
 
 ## What is audited
 
 Models that implement `Auditable`, from the laravel-auditing package, write a row to `audits` when a record is created, changed or deleted through the model: what changed, who did it and when. The ones in use are members and their statuses, flags, certifications and roles; roles and permissions; fobs; gatekeepers; authorizations; teams, team assignments and training requests; and forms and submissions.
+
+Changes made by artisan commands are not audited. When the nightly job applies a planned status change, `audits` has the entry from when an administrator recorded the plan, but none for the day `users.status` changed. See [Request flow](request-flow.md#a-scheduled-job).
 
 Settings are in [config/audit.php](../../config/audit.php).
 

@@ -2,8 +2,6 @@
 
 This page covers the outside services and programs that kOS works with: what each is for, and where its code and settings are. It is for developers and for people who look after a kOS server.
 
-Describes kwartzlab/kos-base main at 55bd205, 2026-12-24.
-
 ## At a glance
 
 This diagram shows which way information travels between kOS and each service.

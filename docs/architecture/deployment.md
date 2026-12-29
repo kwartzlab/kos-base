@@ -1,8 +1,6 @@
 # Deployment
 
-This page explains how a change gets from your computer to the live site: local development, tests and checks, what happens after a merge, and how to undo it. It is for developers and maintainers. The deploy pipeline is one of the sensitive areas in [GOVERNANCE.md](../../GOVERNANCE.md#sensitive-areas).
-
-Describes kwartzlab/kos-base main at 55bd205, 2026-12-24.
+This page explains how a change gets from your computer to the live system: local development, tests and checks, what happens after a merge, and how to undo it. It is for developers and maintainers. The deploy pipeline is one of the sensitive areas in [GOVERNANCE.md](../../GOVERNANCE.md#sensitive-areas).
 
 ## Local development
 
@@ -45,14 +43,14 @@ flowchart TD
 The deploy itself does not use the Docker image or the version tag. It updates the code in place on the server:
 
 1. GitHub calls the deploy address in kOS, and [DeployController](../../app/Http/Controllers/DeployController.php) runs [deploy.sh](../../deploy.sh). The webhook is set up on GitHub, outside this repository; commit [4ca9227](https://github.com/kwartzlab/kos-base/commit/4ca9227) describes it as answering "push events".
-2. The script fetches `main` and puts the site into maintenance mode.
+2. The script fetches `main` and puts kOS into maintenance mode.
 3. It switches the server's code to the new `main` and installs PHP packages, without the development ones.
 4. It clears and rebuilds Laravel's caches, then runs new database migrations.
 5. It ends maintenance mode.
 
-The intent is that a merge starts the tests, that the deploy waits for them, and that someone is alerted if it fails. The repository does not do this yet: no workflow runs the tests on `main`, and a deploy only writes to the log.
+The deploy does not wait for tests: they run on the pull request, and no workflow runs them again on `main`. Nobody is alerted if a deploy fails; it only writes to the log.
 
-The script's output ends with "Deployment finished!" if every step worked. An automatic deploy writes it to Laravel's log. After a deploy, read the output, then open the login page to check that the site is back. The address `/up` answers with status 200 if the application starts, but it does so during maintenance mode too, so it is not enough on its own.
+The script's output ends with "Deployment finished!" if every step worked. An automatic deploy writes it to Laravel's log. After a deploy, read the output, then open the login page to check that kOS is back. The address `/up` answers with status 200 if the application starts, but it does so during maintenance mode too, so it is not enough on its own.
 
 The [README](../../README.md#current-deploy-process) describes the manual way: signing in to the server and running the same script. The output then appears in the terminal.
 
@@ -64,8 +62,8 @@ The [README](../../README.md#current-deploy-process) describes the manual way: s
 
 ## Good to know before changing this
 
-- **A failed deploy can leave the site in maintenance mode.** `deploy.sh` stops at the first step that fails, and leaving maintenance mode is its last step. The webhook cannot get through maintenance mode either, so recovering needs someone with access to the server.
+- **A failed deploy can leave kOS in maintenance mode.** `deploy.sh` stops at the first step that fails, and leaving maintenance mode is its last step. The webhook cannot get through maintenance mode either, so recovering needs someone with access to the server.
 - **The webhook deploy has a time limit.** `DeployController` sets no limit of its own, so the default of 60 seconds in Symfony's Process class applies to the whole script. Keep long-running work out of migrations.
 - **Doors and tools cannot reach kOS during a deploy.** Maintenance mode turns away almost every request, including those from gatekeepers.
 - **Tests use SQLite, but the default database is MySQL.** A migration or raw query can pass the tests and still fail on MySQL. Try it in the Docker setup as well.
-- **Nothing builds the front end.** `package.json` and `webpack.mix.js` are present, but neither the checks nor `deploy.sh` runs them. Site styles are edited directly in [public/css/kos.css](../../public/css/kos.css).
+- **Nothing builds the front end.** `package.json` and `webpack.mix.js` are present, but neither the checks nor `deploy.sh` runs them. The webapp's own styles are edited directly in [public/css/kos.css](../../public/css/kos.css).

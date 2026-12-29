@@ -2,7 +2,7 @@
 
 This page explains what the software on the gatekeepers does with data from kOS, and what it sends back. It is for developers who change either side. [Access control](access-control.md#how-doors-and-tools-stay-in-sync) covers the kOS side: who is on a list, and what kOS stores.
 
-Describes the gatekeeper software as of December 2026, with kwartzlab/kos-base main at 55bd205, 2026-12-24.
+Describes the gatekeeper software as of December 2026.
 
 ## Two kinds of device
 

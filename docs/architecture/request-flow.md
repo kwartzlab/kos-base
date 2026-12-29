@@ -2,11 +2,9 @@
 
 This page follows a web page, a form submission, an API call and a scheduled job through the code, and shows where to add new code. It is for developers who know PHP and want to find their way around kOS.
 
-Describes kwartzlab/kos-base main at 55bd205, 2026-12-24.
-
 ## The main ways in
 
-kOS is a Laravel application. [bootstrap/app.php](../../bootstrap/app.php) is the starting point: it loads the route files and sets the middleware (code that runs around a request) for each group of routes. Single routes can add more. This diagram shows the main ways in.
+kOS is a Laravel application, organized as models, views and controllers; [Technology](technology.md#how-the-code-is-organized) explains that and links to the Laravel documentation. [bootstrap/app.php](../../bootstrap/app.php) is the starting point: it loads the route files and sets the middleware (code that runs around a request) for each group of routes. Single routes can add more. This diagram shows the main ways in.
 
 ```mermaid
 flowchart LR
@@ -30,14 +28,14 @@ There is no separate service layer for most features. Controllers hold the appli
 2. Middleware runs. Besides Laravel's own, every web route gets [HttpsProtocol](../../app/Http/Middleware/HttpsProtocol.php), which redirects to HTTPS in production, and [CheckUserStatus](../../app/Http/Middleware/CheckUserStatus.php), which logs out members who are no longer active or on hiatus.
 
    Routes add their own: `auth` requires a login, and `can:` followed by a gate name requires a permission. Laravel runs `auth` early, before those two, and `can:` last. Some controllers check permission themselves instead. [Access control](access-control.md) explains the gates.
-3. The controller method loads models and returns a Blade view from [resources/views](../../resources/views). Most pages extend the AdminLTE layout, a ready-made admin theme.
+3. The controller method loads models and returns a Blade view from [resources/views](../../resources/views). Most pages extend the AdminLTE layout, a ready-made admin theme (see [Technology](technology.md#what-we-use)).
 4. Actions that save data usually redirect back with a success or error message. Buttons that work without reloading the page get a small JSON answer.
 
-Gatekeepers also arrive through `routes/web.php`, not the API routes. [KeysController](../../app/Http/Controllers/KeysController.php) checks each device.
+Gatekeepers have an API of their own, but it is in `routes/web.php`, not with the API routes. [KeysController](../../app/Http/Controllers/KeysController.php) checks each device.
 
 ## A form submission
 
-The questions of a web form are stored in the database, not written into a page. [FormsController](../../app/Http/Controllers/FormsController.php) shows a form from its stored questions, and `FormsController::save` handles every submission. A form marked as a **special form** runs extra code. The only special form with code behind it is the membership application, `new_user_app`, which a logged-in member fills in together with an applicant. Its contact fields are not among the stored questions: they are written into [its own view](../../resources/views/forms/special/new_user_app.blade.php) and handled by name in `save`.
+The form system is kOS's own code, not a Laravel package. A form is put together on [its builder page](../../resources/views/forms/formbuilder.blade.php), and its questions are stored in the database, not written into a page. A few small browser libraries help with the details: Summernote for formatted text, Inputmask for phone numbers, dates and postal codes, and jQuery UI for putting questions in order. [FormsController](../../app/Http/Controllers/FormsController.php) shows a form from its stored questions, and `FormsController::save` handles every submission. A form marked as a **special form** runs extra code. The only special form with code behind it is the membership application, `new_user_app`, which a logged-in member fills in together with an applicant. Its contact fields are not among the stored questions: they are written into [its own view](../../resources/views/forms/special/new_user_app.blade.php) and handled by name in `save`.
 
 This diagram shows what happens when a form is submitted, in order.
 
@@ -75,9 +73,13 @@ The API is read-only, with one exception: a client can mark an outbox entry as p
 | Daily at 1:00 | `process:userstatus` | Applies member status changes that have come due |
 | 1st of the month, 00:05 | `generate:recentmembersemail` | Emails the administrators a list of active members with more than three door records in the past month |
 
+Both are PHP classes in [app/Console/Commands](../../app/Console/Commands). They run inside kOS and use the same models as the webapp, and the status job shares its rules with the webapp through `UserStatusTrait`. They do not go through the API, and they do not need to: calling it would add a token and a network request to reach the same code.
+
+**Changes made by a command are not in the audit log**, because `console` is `false` in [config/audit.php](../../config/audit.php). That includes the status changes the nightly job makes. The job lists them in `storage/logs/userstatusupdates.log` instead.
+
 Laravel's scheduler only runs if something outside the application starts it every minute, normally cron. That setup is not in this repository, so it has to exist on the server. **To be confirmed:** production is believed to use cron. The Docker development environment does not start the scheduler. To run a job locally, call its command by hand.
 
-Other commands in [app/Console/Commands](../../app/Console/Commands) are run by a person when needed: managing API tokens and member flags, sending application emails again, rebuilding photo thumbnails, and one-time data fixes. `php artisan list` shows them all.
+The other commands in that folder are run by a person when needed: managing API tokens and member flags, sending application emails again, rebuilding photo thumbnails, and one-time data fixes. `php artisan list` shows them all.
 
 Queued work, such as the emails to members about an application, runs immediately during the request, unless the server sets `QUEUE_CONNECTION` to a real queue, which also needs a worker running. See [config/queue.php](../../config/queue.php).
 
@@ -87,7 +89,7 @@ Queued work, such as the emails to members about an application, runs immediatel
 
 1. Add a method to a controller in `app/Http/Controllers`, and a view in `resources/views`.
 2. Add the route to `routes/web.php`, inside a group with the `auth` middleware, and add `can:` with the gate's name.
-3. If no existing gate fits, define one in `AppServiceProvider::bootAuth`, and add its permission to [config/acl.php](../../config/acl.php) so that it can be given to a role. Then give it to a role on the website; until then, only superusers see the page. For an administration page, add the permission to the `does-admin` gate too, which controls the menu's Administration heading.
+3. If no existing gate fits, define one in `AppServiceProvider::bootAuth`, and add its permission to [config/acl.php](../../config/acl.php) so that it can be given to a role. Then give it to a role in the webapp; until then, only superusers see the page. For an administration page, add the permission to the `does-admin` gate too, which controls the menu's Administration heading.
 4. Add a menu entry to [config/adminlte.php](../../config/adminlte.php), with the same gate under `can`, so that it is hidden from everyone else.
 5. If it is an administration page, add it to the list in [PermissionsTest](../../tests/Feature/Http/PermissionsTest.php).
 
