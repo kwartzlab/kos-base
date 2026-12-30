@@ -1,6 +1,87 @@
-# Rules for tests and documentation
+# Rules for kOS
 
-These are the working rules behind two lines in [CONTRIBUTING.md](../CONTRIBUTING.md): add tests, and explain how you tested. They apply to everyone, with or without an AI tool. [GOVERNANCE.md](../GOVERNANCE.md) comes first if the two ever disagree.
+What kOS must always do, how we test it, and when a change needs documentation. These rules apply to everyone, with or without an AI tool. If you use one, it should also follow [Testing kOS with an AI tool](AGENT_TESTING.md). [GOVERNANCE.md](../GOVERNANCE.md) comes first if the two ever disagree.
+
+## What kOS must always do
+
+If a change breaks one of these, the change is wrong, even if every test passes. When you change something nearby, check the rule by hand too. Quote the number in your pull request, such as "R12".
+
+To change a rule on purpose, discuss it in an issue first. Most of them are [sensitive areas](../GOVERNANCE.md#sensitive-areas).
+
+This is not every rule kOS has. If you find a way to break one, report it as [SECURITY.md](../SECURITY.md) describes, not in a public issue.
+
+**Logging in**
+
+| | Rule | Test |
+| --- | --- | --- |
+| R1 | Every page and action needs a login, except the short public list in the test. | [PermissionsTest](../tests/Feature/Http/PermissionsTest.php) |
+| R2 | Anyone whose status is not `active` or `hiatus` is logged out on their next click. | [CheckUserStatusTest](../tests/Feature/Http/Middleware/CheckUserStatusTest.php) |
+| R3 | Every API address needs a valid token, except the public member count. Unknown, revoked and expired tokens are refused. | [ApiTest](../tests/Feature/Http/Controllers/Api/ApiTest.php) |
+| R4 | Repeated wrong passwords make that person wait before trying again. | No test yet |
+
+**What people can do in the webapp**
+
+| | Rule | Test |
+| --- | --- | --- |
+| R5 | A permission opens its own area and no other. A member with no role gets no admin pages. | [PermissionsTest](../tests/Feature/Http/PermissionsTest.php) |
+| R6 | The server checks every admin action itself. Hiding the button is not enough. | [ActionPermissionsTest](../tests/Feature/Http/ActionPermissionsTest.php) |
+| R7 | Members can change only their own profile. | [ActionPermissionsTest](../tests/Feature/Http/ActionPermissionsTest.php) |
+| R8 | Extra fields added to a profile form, such as a status or a role, are ignored. | No test yet |
+| R9 | Only people with the `manage-users` permission can change a member's status. | [StatusChangesTest](../tests/Feature/Http/Controllers/UsersController/StatusChangesTest.php) |
+| R10 | Each report needs its own permission as well as access to the reports area. | [PermissionsTest](../tests/Feature/Http/PermissionsTest.php) |
+| R11 | The `/devinfo` page is for superusers only. | [DevInfoControllerTest](../tests/Feature/Http/Controllers/DevInfoControllerTest.php) |
+
+**Teams and training**
+
+| | Rule | Test |
+| --- | --- | --- |
+| R12 | Only an approved trainer for that tool can pass or fail a training request. Making the request, leading the team or training on another tool gives no right to do it. | [AuthorizationFixesTest](../tests/Feature/Security/AuthorizationFixesTest.php) |
+| R13 | Only an approved trainer for that tool, or someone with `manage-gatekeepers`, can add or revoke a member's authorization on it. | [AuthorizationFixesTest](../tests/Feature/Security/AuthorizationFixesTest.php), [ActionPermissionsTest](../tests/Feature/Http/ActionPermissionsTest.php) |
+| R14 | Team leads can edit only their own team, and cannot choose who leads it. | [AuthorizationFixesTest](../tests/Feature/Security/AuthorizationFixesTest.php) |
+
+**Doors and tools**
+
+| | Rule | Test |
+| --- | --- | --- |
+| R15 | kOS answers only gatekeepers that it knows and that are enabled. | [KeysControllerTest](../tests/Feature/Http/Controllers/KeysControllerTest.php) |
+| R16 | A door gets the fobs of active members only, without those whose fobs are disabled. | [KeysControllerTest](../tests/Feature/Http/Controllers/KeysControllerTest.php) |
+| R17 | A tool gets the fobs of active members who are authorized on it, and nobody else's. | [KeysControllerTest](../tests/Feature/Http/Controllers/KeysControllerTest.php) |
+| R18 | Fob use is saved with the time the device recorded, and linked to the member. An unknown fob is recorded too. | [KeysControllerTest](../tests/Feature/Http/Controllers/KeysControllerTest.php) |
+| R19 | The exchange with gatekeepers keeps its shape: the same addresses and field names, and the result code in the body. Devices already on the wall depend on it. | [KeysControllerTest](../tests/Feature/Http/Controllers/KeysControllerTest.php) |
+
+**Membership applications**
+
+| | Rule | Test |
+| --- | --- | --- |
+| R20 | A new application creates an applicant. It never changes the record of a current, hiatus, suspended or terminated member, or of another applicant. | [AuthorizationFixesTest](../tests/Feature/Security/AuthorizationFixesTest.php) |
+| R21 | A former member's record is used again only when the email matches. | [AuthorizationFixesTest](../tests/Feature/Security/AuthorizationFixesTest.php) |
+| R22 | Every application waits in the outbox for outside programs. The oldest goes first, and one that failed waits five minutes. | [FormsControllerTest](../tests/Feature/Http/Controllers/FormsControllerTest.php), [ApiTest](../tests/Feature/Http/Controllers/Api/ApiTest.php) |
+
+**Private details and photos**
+
+| | Rule | Test |
+| --- | --- | --- |
+| R23 | The API's member list has only the fields named in the test. A new column never appears there by accident. | [ApiTest](../tests/Feature/Http/Controllers/Api/ApiTest.php) |
+| R24 | A form submission opens only for the people named in the test. | [NotAllowedTest](../tests/Feature/Http/NotAllowedTest.php) |
+| R25 | Photo uploads accept only images. Replacing a photo removes only that photo's files. | [PhotoFilesTest](../tests/Feature/Security/PhotoFilesTest.php) |
+
+**Records and nightly jobs**
+
+| | Rule | Test |
+| --- | --- | --- |
+| R26 | Changing a member or a gatekeeper in the webapp is recorded in the audit log, with who did it. | [AuditingTest](../tests/Feature/Models/AuditingTest.php) |
+| R27 | New audit entries never contain a password, not even a hashed one. | [PasswordAuditTest](../tests/Feature/Security/PasswordAuditTest.php) |
+| R28 | A status change dated today applies at once. One dated later waits for its date. | [StatusChangesTest](../tests/Feature/Http/Controllers/UsersController/StatusChangesTest.php), [ProcessUserStatusUpdatesTest](../tests/Feature/Console/ProcessUserStatusUpdatesTest.php) |
+| R29 | One member with missing data never stops the nightly status job for everyone else. | [ProcessUserStatusUpdatesTest](../tests/Feature/Console/ProcessUserStatusUpdatesTest.php) |
+| R30 | A command that can't do its job says why and exits with an error. | [CommandExitCodesTest](../tests/Feature/Console/CommandExitCodesTest.php) |
+
+**Running the site**
+
+| | Rule | Test |
+| --- | --- | --- |
+| R31 | The deploy address refuses any request without a valid signature, and every request when no secret is set. | [AuthorizationFixesTest](../tests/Feature/Security/AuthorizationFixesTest.php) |
+| R32 | The `/up` health check answers without a login and shows no member data. | [HealthCheckTest](../tests/Feature/Http/HealthCheckTest.php) |
+| R33 | In production, plain HTTP is sent to HTTPS. | [HttpsProtocolTest](../tests/Unit/Http/Middleware/HttpsProtocolTest.php) |
 
 ## Tests
 
