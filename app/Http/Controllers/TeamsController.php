@@ -59,7 +59,7 @@ class TeamsController extends Controller
         $team = Team::findOrFail($team_id);
 
         // ensure user is a member of team or a teams manager
-        if (($team != null) && (($team->is_member()) || (\Auth::user()->can('manage-teams')))) {
+        if (($team->is_member()) || (\Auth::user()->can('manage-teams'))) {
             $team_roles = config('kwartzlabos.team_roles');
 
             $team_members = $team->members()->get();
@@ -145,7 +145,7 @@ class TeamsController extends Controller
         $training_request = TeamRequest::findOrFail($request_id);
 
         // ensure it's the user's request (or is a trainer for the gatekeeper)
-        if (($training_request != null) && (($training_request->user_id == \Auth::user()->id) || ($this->is_trainer_for_request($training_request)))) {
+        if (($training_request->user_id == \Auth::user()->id) || ($this->is_trainer_for_request($training_request))) {
             $training_request->status = 'cancelled';
             $training_request->save();
 
@@ -200,20 +200,18 @@ class TeamsController extends Controller
     {
         $team = Team::findOrFail($team_id);
 
-        if ($team != null) {
-            if ($request_type == 'training') {
-                // ensure user is a trainer for this team. A trainer still awaiting approval may see the
-                // list of requests, but the page only offers the action buttons to an approved trainer.
-                if (($team->is_trainer()) || ($team->is_lead())) {
-                    $gatekeepers = $team->gatekeepers()->where('status', 'enabled')->orderby('name')->get();
-                    $request_status = config('kwartzlabos.team_request_status');
+        if ($request_type == 'training') {
+            // ensure user is a trainer for this team. A trainer still awaiting approval may see the
+            // list of requests, but the page only offers the action buttons to an approved trainer.
+            if (($team->is_trainer()) || ($team->is_lead())) {
+                $gatekeepers = $team->gatekeepers()->where('status', 'enabled')->orderby('name')->get();
+                $request_status = config('kwartzlabos.team_request_status');
 
-                    return view('teams.requests', compact('team', 'gatekeepers', 'request_status'));
-                } else {
-                    $message = 'You are not a trainer on that team.';
+                return view('teams.requests', compact('team', 'gatekeepers', 'request_status'));
+            } else {
+                $message = 'You are not a trainer on that team.';
 
-                    return redirect('/teams')->with('error', $message);
-                }
+                return redirect('/teams')->with('error', $message);
             }
         }
 
@@ -298,11 +296,9 @@ class TeamsController extends Controller
     {
         $team = Team::findOrFail($id);
 
-        if ($team != null) {
-            $team_roles = config('kwartzlabos.team_roles');
+        $team_roles = config('kwartzlabos.team_roles');
 
-            return view('teams.show', compact('team', 'team_roles'));
-        }
+        return view('teams.show', compact('team', 'team_roles'));
     }
 
     /**

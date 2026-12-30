@@ -129,13 +129,16 @@
 
   <div class="card-body">
 
+    @if($has_swipe_history)
+    <p>This gatekeeper has swipe history and can't be deleted, because that history is the record of who used it. To take it out of use, set its status to <strong>Disabled</strong> above: it stops working and is hidden from members, and its history is kept.</p>
+    @else
     <form method="POST" action="/gatekeepers/{{ $gatekeeper->id }}">
 
       {{ method_field('DELETE') }}
       {{ csrf_field() }}
 
       <div class="form-group">
-        <p><strong>Warning: Deleting a Gatekeeper will also remove it's authentication history. This action cannot be undone!</strong></p>
+        <p><strong>Warning: Deleting a Gatekeeper also removes its authorizations and its trainers and maintainers. This action cannot be undone!</strong></p>
 
         <div class="row">
           <div class="col-md-0.5">
@@ -153,6 +156,7 @@
         <button type="submit" class="btn btn-danger" id="delete_user">Delete Permanently</button>
       </div>
     </form>
+    @endif
   </div>
 </div>
 

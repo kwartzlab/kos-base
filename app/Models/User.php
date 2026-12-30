@@ -223,22 +223,6 @@ class User extends Authenticatable implements AuditableContract
         ]);
     }
 
-    // clears specific authorization for a user
-    public function delete_authorization($gatekeeper_id)
-    {
-        $result = Authorization::where(['user_id', $this->id], ['gatekeeper_id', $gatekeeper_id])->delete();
-
-        return true;
-    }
-
-    // clears all authorizations for a user
-    public function clear_authorizations()
-    {
-        $result = Authorization::where('user_id', $this->id)->delete();
-
-        return true;
-    }
-
     // can the user program the system?
     public function is_admin()
     {

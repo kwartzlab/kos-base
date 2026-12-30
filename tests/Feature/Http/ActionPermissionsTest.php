@@ -214,7 +214,7 @@ final class ActionPermissionsTest extends TestCase
             'create a gatekeeper' => ['post', '/gatekeepers', ['name' => 'New Door'] + $gatekeeperForm],
             'edit a gatekeeper' => ['put', "/gatekeepers/{$this->tool->id}", $gatekeeperForm],
             'delete a gatekeeper' => ['delete', "/gatekeepers/{$this->tool->id}", ['confirm' => 'on']],
-            'remove all access to a tool' => ['get', "/gatekeepers/{$this->tool->id}/revoke_all_auth", []],
+            'remove all access to a tool' => ['post', "/gatekeepers/{$this->tool->id}/revoke_all_auth", []],
             'put a member forward as a trainer' => ['post', "/gatekeepers/{$this->tool->id}/add_trainer/{$as->id}", []],
             'make a member a maintainer' => ['post', "/gatekeepers/{$this->tool->id}/add_maintainer/{$as->id}", []],
             'remove a trainer' => ['post', "/gatekeepers/{$this->tool->id}/remove_trainer/{$this->trainer->user_id}", []],
