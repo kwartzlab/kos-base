@@ -26,7 +26,7 @@ Every push to any branch also runs [trufflehog.yaml](../../.github/workflows/tru
 
 **Merging to `main` is meant to put the change live**, according to [GOVERNANCE.md](../../GOVERNANCE.md).
 
-**As of December 28, 2026, automatic deploys are switched off** until the production server is upgraded. Production does not run in Docker containers. To be confirmed: until then, a maintainer deploys by hand.
+**As of December 28, 2026, automatic deploys are switched off** until the production server is upgraded. Production does not run in Docker containers. Until then, a maintainer deploys by hand.
 
 This diagram shows how an automatic deploy is designed to work, as far as the repository shows it. The dotted line is the one step that is not in the repository.
 

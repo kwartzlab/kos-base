@@ -77,7 +77,7 @@ Both are PHP classes in [app/Console/Commands](../../app/Console/Commands). They
 
 **Changes made by a command are not in the audit log**, because `console` is `false` in [config/audit.php](../../config/audit.php). That includes the status changes the nightly job makes. The job lists them in `storage/logs/userstatusupdates.log` instead.
 
-Laravel's scheduler only runs if something outside the application starts it every minute, normally cron. That setup is not in this repository, so it has to exist on the server. **To be confirmed:** production is believed to use cron. The Docker development environment does not start the scheduler. To run a job locally, call its command by hand.
+Laravel's scheduler only runs if something outside the application starts it every minute, normally cron. That setup is not in this repository, so it has to exist on the server. Production uses cron for this. The Docker development environment does not start the scheduler. To run a job locally, call its command by hand.
 
 The other commands in that folder are run by a person when needed: managing API tokens and member flags, sending application emails again, rebuilding photo thumbnails, and one-time data fixes. `php artisan list` shows them all.
 

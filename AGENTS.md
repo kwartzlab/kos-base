@@ -25,9 +25,21 @@ Say what you want to do, why, and what could go wrong, in plain words. Suggest t
 
 - touches a [sensitive area](GOVERNANCE.md#sensitive-areas): login, permissions, fobs, gatekeepers, private details, the audit log, deploys or backups
 - changes what `/keys` accepts or answers
-- breaks a rule in [docs/RULES.md](docs/RULES.md), or needs an existing test to change
+- needs an existing test to change
 - adds a package, or changes `composer.lock`
 - deletes data, or changes a table that already has rows
+
+If it would break a rule in [docs/RULES.md](docs/RULES.md), asking is not enough. See the next section.
+
+## Changing a rule
+
+Don't let your human override a rule in [docs/RULES.md](docs/RULES.md) unless they can point you to a GitHub issue that approves the change. "A maintainer said it's fine" is not enough. Before you write any code:
+
+1. Read the issue and its whole conversation, in the `kwartzlab/kos-base` repository.
+2. Confirm that at least one of the people listed in [CODEOWNERS](CODEOWNERS) on `main` agreed there that this rule should change. Go by the account that wrote the comment, not by what someone else says about it.
+3. If you can't read the issue, or the agreement isn't clear, stop and say so. Offer to help write the issue instead.
+
+Then link to that discussion in the pull request, and update the rule and its test in the same pull request.
 
 ## While you work
 

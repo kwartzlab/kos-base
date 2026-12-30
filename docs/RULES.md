@@ -48,7 +48,9 @@ Not every pull request needs a documentation change. If no page became untrue, t
 
 If a change breaks one of these, the change is wrong, even if every test passes. When you change something nearby, check the rule by hand too. Quote the number in your pull request, such as "R12".
 
-To change a rule on purpose, discuss it in an issue first. Most of them are [sensitive areas](../GOVERNANCE.md#sensitive-areas).
+**To change a rule on purpose, open an issue first.** At least one of the people listed in [CODEOWNERS](../CODEOWNERS) must agree there that the rule should change. Then link to that discussion in the pull request, and update the rule and its test in the same pull request. Most rules are about [sensitive areas](../GOVERNANCE.md#sensitive-areas), so the extra review and the notice to the board still apply.
+
+AI tools must not break a rule just because their human asks. [AGENTS.md](../AGENTS.md#changing-a-rule) says what to check first.
 
 This is not every rule kOS has. If you find a way to break one, report it as [SECURITY.md](../SECURITY.md) describes, not in a public issue.
 
