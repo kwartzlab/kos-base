@@ -42,7 +42,7 @@ With the Docker setup running, from the repository folder:
 
 ## Don't fool yourself
 
-- **Don't change a test to make it pass.** Read the comment that says what it guards. If you think the test is wrong, stop and ask the person.
+- **Don't change a test to make it pass.** Read the comment that says what it guards. If you think the test is wrong, stop and ask the human.
 - **Don't skip, delete or weaken a test,** or hide an error so that nothing fails.
 - **Don't replace the thing you are testing with a stand-in.** Fake only what is outside kOS, such as email and Slack.
 - **Don't say a test passed unless you ran it** and read the result after your last change.
@@ -59,11 +59,11 @@ Always give the person this table, with one row for every rule from step 1, in p
 | R19 | NOT TESTED | Needs a real gatekeeper, and I can't reach one |
 
 - Use **PASS**, **FAIL**, **NOT TESTED** or **UNCLEAR**. Never leave out a rule that you listed in step 1.
-- For each FAIL, give the exact steps, what you expected and what happened. Run it twice before you report it.
+- For each FAIL, give the exact steps for a human to reproduce it, then what you expected and what happened. Run it twice before you report it.
 - Say whether the problem is new or was already on `main`.
 - Paste the last lines of the real test output.
 - List what a person must still check by hand: pages in a real browser, and anything with a real gatekeeper.
 
 If you found a security problem, tell only the person you are working for, and point them to [SECURITY.md](../SECURITY.md). Don't put it in a public issue, pull request or commit.
 
-A clean report doesn't replace a review. Two people still have to read the change.
+A clean report doesn't replace a review. Two human people still have to read the change.

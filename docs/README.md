@@ -14,7 +14,7 @@ For developers, in a good reading order:
 | [Integrations](architecture/integrations.md) | Slack, email, calendar, photos, and the API for other programs |
 | [Deployment](architecture/deployment.md) | Local development, tests, what happens after a merge, and how to undo it |
 
-Before you open a pull request, read the [rules for kOS](RULES.md): what it must always do, how to test it, and when to update these pages. AI tools also follow [Testing kOS with an AI tool](AGENT_TESTING.md).
+Before you open a pull request, read the [rules for kOS](RULES.md): how to test it, when to update these pages, and what it must always do. AI tools also follow [Testing kOS with an AI tool](AGENT_TESTING.md).
 
 [Decision records](decisions/README.md) are for the reasons behind larger changes. None has been written yet.
 
