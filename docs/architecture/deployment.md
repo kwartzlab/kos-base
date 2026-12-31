@@ -6,7 +6,7 @@ This page explains how a change gets from your computer to the live system: loca
 
 The Docker setup is the standard one, and the [README](../../README.md#docker-setup) has the steps. [docker-compose.yaml](../../docker-compose.yaml) starts three containers: the application, a MySQL database, and phpMyAdmin for looking at the data. Your copy of the code is shared with the application container, so edits show up without a rebuild. The PHP packages are the exception: they are installed when the image is built, so after `composer.lock` changes, take the containers down, rebuild the image and start again. Taking them down also discards your development database, because its container keeps no permanent storage.
 
-Each time the application container starts, [docker-entrypoint.sh](../../docker-entrypoint.sh) waits for the database, generates an application key and runs any new migrations. In the `local` environment it also fills a new database, once, with made-up members, roles, fobs, gatekeepers and the membership application form. The code for that is in [database/seeders](../../database/seeders). The four accounts to log in with, one per role, are listed in the [README](../../README.md#test-users).
+Each time the application container starts, [docker-entrypoint.sh](../../docker-entrypoint.sh) waits for the database, generates an application key if `.env` does not have one yet, and runs any new migrations. In the `local` environment it also fills a new database, once, with made-up members, roles, fobs, gatekeepers and the membership application form. The code for that is in [database/seeders](../../database/seeders). The four accounts to log in with, one per role, are listed in the [README](../../README.md#test-users).
 
 ## Tests and checks
 
