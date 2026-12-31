@@ -66,4 +66,4 @@ The [README](../../README.md#current-deploy-process) describes the manual way: s
 - **The webhook deploy has a time limit.** `DeployController` sets no limit of its own, so the default of 60 seconds in Symfony's Process class applies to the whole script. Keep long-running work out of migrations.
 - **Doors and tools cannot reach kOS during a deploy.** Maintenance mode turns away almost every request, including those from gatekeepers.
 - **Tests use SQLite, but the default database is MySQL.** A migration or raw query can pass the tests and still fail on MySQL. Try it in the Docker setup as well.
-- **Nothing builds the front end.** `package.json` and `webpack.mix.js` are present, but neither the checks nor `deploy.sh` runs them. The webapp's own styles are edited directly in [public/css/kos.css](../../public/css/kos.css).
+- **Nothing builds the front end.** kOS has no npm packages. The webapp's own styles are edited directly in [public/css/kos.css](../../public/css/kos.css).
