@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Key;
 use App\Models\User;
+use App\Models\UserFlag;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -43,7 +44,10 @@ class KioskController extends Controller
             // check user
             $user = $key->user()->first();
             if ($user != null) {
-                if ($user->status == 'active') {
+                if ($user->flags->contains('flag', UserFlag::FLAG_KEYS_DISABLED)) {
+                    // the same answer the doors give: disabled keys open nothing, the kiosk included
+                    $error_message = 'Access Denied';
+                } elseif ($user->status == 'active') {
                     // log user in and redirect to main menu
                     \Auth::loginUsingId($user->id);
 

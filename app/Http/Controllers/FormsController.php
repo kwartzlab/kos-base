@@ -198,40 +198,64 @@ class FormsController extends Controller
     public function show($id)
     {
         $form = Form::findOrFail($id);
+        // a disabled form is answered as if it didn't exist
+        abort_if($form->status === 'disabled', 404);
         \Session::flash('skip_individual_errors', 1);
 
-        $form_fields = json_decode($form->fields);
+        if ($form != null) {
+            $form_fields = json_decode($form->fields);
 
-        // determine any form conditions
-        if ($form->conditions != null) {
-            $form_conditions = json_decode($form->conditions);
-            $message = null;
+            // determine any form conditions
+            if ($form->conditions != null) {
+                $form_conditions = json_decode($form->conditions);
+                $message = null;
 
-            // loop through conditions
-            foreach ($form_conditions as $key => $form_condition) {
-                switch ($form_condition->condition) {
-                    // has form opened yet?
-                    case 'form_opens':
-                        $form_opens = new Carbon($form_condition->value);
-                        if ($form_opens->gt(Carbon::now())) {
-                            $message .= 'The '.$form->name.' form does not open until '.$form_opens->format('Y-m-d').' at '.$form_opens->format('g:ia T');
+                // loop through conditions
+                foreach ($form_conditions as $key => $form_condition) {
+                    switch ($form_condition->condition) {
+                        // has form opened yet?
+                        case 'form_opens':
+                            $form_opens = new Carbon($form_condition->value);
+                            if ($form_opens->gt(Carbon::now())) {
+                                $message .= 'The '.$form->name.' form does not open until '.$form_opens->format('Y-m-d').' at '.$form_opens->format('g:ia T');
 
-                            return redirect('/')->with('error', $message);
-                        }
-                        break;
-                        // user must have a speciifc status to continue
-                    case 'user_status':
-                        if (\Auth::user()->status != $form_condition->value) {
-                            $message .= ' '.$form_condition->text.' ['.$form->name.']';
+                                return redirect('/')->with('error', $message);
+                            }
+                            break;
+                            // user must have a speciifc status to continue
+                        case 'user_status':
+                            if (\Auth::user()->status != $form_condition->value) {
+                                $message .= ' '.$form_condition->text.' ['.$form->name.']';
 
-                            return redirect('/')->with('error', $message);
-                        }
-                        break;
+                                return redirect('/')->with('error', $message);
+                            }
+                            break;
+                    }
                 }
             }
+
+            return view('forms.show', compact('form', 'form_fields'));
+        }
+    }
+
+    /*
+     * A random member number from 1000 to 9999 that nobody has yet (the column is unique).
+     *
+     * TODO 2026-12-18: TurnerCam asks why we are using random numbers in the first place and if the
+     * number space needs to be limited to 8999 options? Investigate if it's related to integrated
+     * things like gatekeeper perhaps.
+     */
+    private function free_member_id(): int
+    {
+        if (User::whereBetween('member_id', [1000, 9999])->count() >= 9000) {
+            throw new \RuntimeException('Every member number from 1000 to 9999 is taken.');
         }
 
-        return view('forms.show', compact('form', 'form_fields'));
+        do {
+            $member_id = random_int(1000, 9999);
+        } while (User::where('member_id', $member_id)->exists());
+
+        return $member_id;
     }
 
     private function generate_random_password()
@@ -248,7 +272,7 @@ class FormsController extends Controller
     }
 
     // statuses whose record a returning applicant may re-use
-    private const RETURNING_APPLICANT_STATUSES = [
+    public const RETURNING_APPLICANT_STATUSES = [
         UserStatus::STATUS_INACTIVE,
         UserStatus::STATUS_INACTIVE_ABANDONED,
         UserStatus::STATUS_APPLICANT_ABANDONED,
@@ -282,6 +306,8 @@ class FormsController extends Controller
         session(['last_image_upload' => null]);
 
         $form = Form::findOrFail($request->input('form_id'));
+        // a disabled form takes no submissions
+        abort_if($form->status === 'disabled', 404);
 
         $form_fields = json_decode($form->fields);
 
@@ -481,7 +507,7 @@ class FormsController extends Controller
                         'province' => $request->input('province'),
                         'postal' => $request->input('postal'),
                         'password' => Hash::make($this->generate_random_password()),
-                        'member_id' => rand(1000, 9999),
+                        'member_id' => $this->free_member_id(),
                         'photo' => $request->input('photo'),
                     ]);
 
