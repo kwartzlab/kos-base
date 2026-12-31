@@ -8,6 +8,8 @@ repos:
     -   id: end-of-file-fixer
     -   id: check-yaml
     -   id: check-added-large-files
+        # The address extract for development data (see database/seeders/data/README-nar-addresses.md).
+        exclude: ^database/seeders/data/nar-addresses\.tsv\.gz$
 -   repo: https://github.com/digitalpulp/pre-commit-php.git
     rev: 1.4.0
     hooks:

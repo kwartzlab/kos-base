@@ -259,20 +259,21 @@ final class AuthorizationFixesTest extends TestCase
     }
 
     /**
-     * A member cancels their own training request, then tries to cancel someone else's.
+     * A member tries to cancel their own training request, then someone else's.
      *
-     * Why: the fix removed the requester's right to pass or fail their own request, but they must
-     * keep the right to withdraw it. They must not be able to withdraw another member's request.
+     * Why: the fix removed the requester's right to pass or fail their own request. Later, members
+     * asking for and cancelling training was turned off for the move to the new server (it was
+     * never finished), so only trainers act on the requests already in the database.
      */
-    public function test_a_member_can_still_cancel_their_own_request_but_not_someone_elses(): void
+    public function test_a_member_cannot_cancel_a_training_request(): void
     {
         $mine = $this->trainingRequest($this->member);
         $theirs = $this->trainingRequest(User::factory()->create());
 
-        $this->actingAs($this->member)->get('/teams/training_cancel/'.$mine->id)->assertJson(['status' => 'success']);
+        $this->actingAs($this->member)->get('/teams/training_cancel/'.$mine->id)->assertJson(['status' => 'error']);
         $this->actingAs($this->member)->get('/teams/training_cancel/'.$theirs->id)->assertJson(['status' => 'error']);
 
-        $this->assertSame('cancelled', $mine->fresh()->status);
+        $this->assertSame('new', $mine->fresh()->status);
         $this->assertSame('new', $theirs->fresh()->status);
     }
 

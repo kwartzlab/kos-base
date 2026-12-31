@@ -93,27 +93,30 @@ class UsersController extends Controller
         return view('users.edit', compact('user', 'user_status'));
     }
 
-    // (ajax) checks an email address and returns user data if it exists (used in new user process for returning users)
+    /*
+     * Used by the membership application while it is filled in. It says only what the form needs:
+     * whether an email is already in use and, if its owner is a former member who may re-apply,
+     * which record to re-use (the save checks the email again); or whether a legal name matches
+     * someone. Nothing else about the person.
+     */
     public function check_attributes(Request $request): JsonResponse
     {
         if ($request->has('email')) {
-            $user = User::where('email', $request->input('email'))->first();
-        } elseif ($request->has('first_name') || $request->has('last_name')) {
-            $user = User::where(['first_name' => $request->input('first_name'), 'last_name' => $request->input('last_name')])->first();
+            $user = User::where('email', (string) $request->input('email'))->first();
+
+            if ($user == null) {
+                return response()->json(['in_use' => false]);
+            }
+            if (in_array($user->status, FormsController::RETURNING_APPLICANT_STATUSES, true)) {
+                return response()->json(['in_use' => true, 'can_reapply' => true, 'user_id' => $user->id]);
+            }
+
+            return response()->json(['in_use' => true, 'can_reapply' => false]);
         }
 
-        if ($user != null) {
-            $response = [
-                'user_id' => $user->id,
-                'name' => $user->get_name(),
-                'photo' => $user->photo,
-                'status' => $user->last_status()->get()->first()->status,
-            ];
+        $matches = User::where(['first_name' => (string) $request->input('first_name'), 'last_name' => (string) $request->input('last_name')])->exists();
 
-            return response()->json($response);
-        }
-
-        return response()->json(['user_id' => 0]);
+        return response()->json(['matches' => $matches]);
     }
 
     // adds or modifies a user status update

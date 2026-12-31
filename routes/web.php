@@ -97,7 +97,8 @@ Route::middleware(['auth', 'can:manage-roles'])->group(function () {
 
 // Kiosk routes
 Route::get('/kiosk', [KioskController::class, 'index']);
-Route::post('/kiosk/authenticate', [KioskController::class, 'authenticate']);
+// each try is a guess at a fob number, so only 20 a minute from one address
+Route::post('/kiosk/authenticate', [KioskController::class, 'authenticate'])->middleware('throttle:20,1');
 Route::get('/kiosk/logout', [KioskController::class, 'logout']);
 Route::get('/kiosk/unlock', [KioskController::class, 'unlock'])->middleware(['auth', 'can:manage-keys']);
 Route::get('/kiosk/create_key', [KioskController::class, 'create_key'])->middleware(['auth', 'can:manage-keys']);
@@ -119,8 +120,8 @@ Route::middleware(['auth'])->group(function () {
 // Teams routes
 Route::middleware(['auth'])->group(function () {
     Route::get('/teams/manage', [TeamsController::class, 'manage']);
-    Route::get('/teams/training', [TeamsController::class, 'training']);
-    Route::get('/teams/training_request/{gatekeeper}', [TeamsController::class, 'training_request']);
+    // Members asking for training was never finished and is turned off; trainers still work
+    // through the requests already in the database. See TeamsController::training_request.
     Route::get('/teams/training_cancel/{request_id}', [TeamsController::class, 'training_cancel']);
     Route::post('/teams/training_pass/{request_id}', [TeamsController::class, 'training_pass']);
     Route::post('/teams/training_fail/{request_id}', [TeamsController::class, 'training_fail']);
@@ -132,7 +133,7 @@ Route::middleware(['auth'])->group(function () {
 // Slack route
 Route::get('/slack/invite', SlackInviteController::class)->name('slack.invite');
 
-// Server environment details, superusers only
+// Server environment details: developer tools permission ([dev] tools) or superusers
 Route::get('/devinfo', DevInfoController::class)->middleware('auth');
 
 // Deploy (from Github Actions) route
