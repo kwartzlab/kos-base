@@ -22,9 +22,15 @@ class DashboardController extends Controller
         $gatekeepers = Gatekeeper::where(['status' => 'enabled', 'type' => 'lockout'])->orderby('name')->get();
 
         /* EVENTS CALENDAR */
-        $events = config('app.env') === 'production'
-            ? app(Event::class)::get(Carbon::now(), Carbon::now()->addDay(14))
-            : collect();
+        $events = collect();
+        if (config('app.env') === 'production') {
+            try {
+                $events = app(Event::class)::get(Carbon::now(), Carbon::now()->addDay(14));
+            } catch (\Throwable $e) {
+                // the calendar is only one part of the home page, so the page opens without it
+                report($e);
+            }
+        }
 
         $events = $events->groupby((function ($val) {
             if ($val->start->date == null) {
