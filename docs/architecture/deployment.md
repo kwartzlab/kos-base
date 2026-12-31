@@ -64,6 +64,7 @@ The [README](../../README.md#current-deploy-process) describes the manual way: s
 
 - **A failed deploy can leave kOS in maintenance mode.** `deploy.sh` stops at the first step that fails, and leaving maintenance mode is its last step. The webhook cannot get through maintenance mode either, so recovering needs someone with access to the server.
 - **The webhook deploy has a time limit.** `DeployController` sets no limit of its own, so the default of 60 seconds in Symfony's Process class applies to the whole script. Keep long-running work out of migrations.
+- **A server needs its own host names and mailing lists in `.env`.** In production, kOS refuses any request for a host name that is not in `APP_URL` or `TRUSTED_HOSTS`, including requests from gatekeepers. A proxy that handles HTTPS must be in `TRUSTED_PROXIES`, or every page redirects forever. [.env.example](../../.env.example) explains each one.
 - **Doors and tools cannot reach kOS during a deploy.** Maintenance mode turns away almost every request, including those from gatekeepers.
 - **Tests use SQLite, but the default database is MySQL.** A migration or raw query can pass the tests and still fail on MySQL. Try it in the Docker setup as well.
 - **Nothing builds the front end.** `package.json` and `webpack.mix.js` are present, but neither the checks nor `deploy.sh` runs them. The webapp's own styles are edited directly in [public/css/kos.css](../../public/css/kos.css).

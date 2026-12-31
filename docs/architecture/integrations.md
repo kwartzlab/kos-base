@@ -40,13 +40,13 @@ Email goes out through SMTP unless the server's `.env` sets `MAIL_MAILER` to ano
 | [RecentMembers](../../app/Mail/RecentMembers.php) | The administrators' address | Monthly, from the [scheduler](request-flow.md#a-scheduled-job) |
 | Password reset | The member | They ask for it; this is Laravel's standard email |
 
-The members' copy of an application leaves out some contact details that the administrators' copy includes. The addresses for both copies are in [config/kwartzlabos.php](../../config/kwartzlabos.php), not in `.env`. If one is empty, that copy is skipped and a warning is logged.
+The members' copy of an application leaves out some contact details that the administrators' copy includes. The addresses for both copies come from `MEMBER_APP_ADMIN_TO` and `MEMBER_APP_MEMBERS_TO` in the server's `.env`, and the monthly email uses the administrators' one. They are empty by default, so that a test copy never emails the real lists. If one is empty, that copy is skipped and a warning is logged.
 
 Templates are in [resources/views/emails](../../resources/views/emails), except the password reset, whose text is Laravel's own. The shared layout of the password reset and the applicant's confirmation is in [resources/views/vendor/mail](../../resources/views/vendor/mail). For local testing, the [README](../../README.md#test-email) suggests a test mailbox that never delivers anything.
 
 ## Google Calendar
 
-The dashboard lists events from the next 14 days of one Google calendar, up to nine days that have events. kOS only reads the calendar. [DashboardController](../../app/Http/Controllers/DashboardController.php) asks for the events each time the dashboard is opened, but only in the `production` environment. Everywhere else the list is empty.
+The dashboard lists events from the next 14 days of one Google calendar, up to nine days that have events. kOS only reads the calendar. [DashboardController](../../app/Http/Controllers/DashboardController.php) asks for the events each time the dashboard is opened, but only in the `production` environment. Everywhere else the list is empty. If the calendar can't be read, the reason is logged and the dashboard opens without the events.
 
 The calendar is set in [config/google-calendar.php](../../config/google-calendar.php).
 
@@ -117,7 +117,7 @@ Pages load some scripts, styles and fonts from public hosts, including cdnjs and
 ## Good to know before changing this
 
 - **Slack and email run inside the request that causes them.** Queued emails do too, unless the server sets `QUEUE_CONNECTION` to a real queue. A slow service makes the person submitting an application wait, and one that fails can leave the application half saved. See [Request flow](request-flow.md#good-to-know-before-changing-this).
-- **The calendar is asked during the dashboard request**, and `DashboardController` does not handle an error from it.
+- **The calendar is asked during the dashboard request**, so a slow answer from Google makes the dashboard slow for everyone.
 - **The invitation email is sent when the change is recorded, not when it takes effect.** The link does not work until the member's status is `active`, so a change dated next week sends a link that is refused until then.
 - **Outbox entries are offered one at a time, but not reserved.** Two clients that ask at the same moment get the same entry. The membership program marks an entry as done only after posting it, so an application can be posted to Slack again if a later step fails.
 - **`.env.example` lists settings for a mailing list feature that has no code on `main`.** Setting them has no effect.
