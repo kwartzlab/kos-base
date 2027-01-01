@@ -504,7 +504,7 @@ class FormsController extends Controller
                 // build array for email use
                 $email_data = [
                     'name' => $user->get_name(),
-                    'photo' => \URL::to('/storage/images/users/'.$user->photo.'.jpeg'),
+                    'photo' => rtrim(config('app.url'), '/').'/storage/images/users/'.$user->photo.'.jpeg',
                     'skip_fields' => ['first_name', 'last_name', 'first_preferred', 'last_preferred', 'email', 'phone', 'address', 'city', 'province', 'postal', 'photo', 'pronouns'],
                     'form_data' => $responses,
                 ];

@@ -4,6 +4,7 @@ namespace Tests\Feature\Security;
 
 use App\Mail\MemberApp;
 use App\Mail\MemberAppInterviewConfirmation;
+use App\Mail\SlackInvite;
 use App\Models\Role;
 use App\Models\RolePermission;
 use App\Models\User;
@@ -14,13 +15,16 @@ use Database\Seeders\FormsTableSeeder;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Middleware\TrustHosts;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
  * Settings that belong to one server, in its .env.
  *
  *  1. Host name. kOS answers only to its own host names, so links in emails always point to it.
+ *     Someone who opens a page by another name is sent to the right one.
  *  2. Mailing lists. The Board and members list addresses come from the server's settings, so a
  *     test or staging copy without them never mails the real lists.
  *  3. Proxies. Behind a proxy that handles HTTPS, kOS believes the proxy's "this was HTTPS" header
@@ -38,6 +42,13 @@ final class ServerSettingsTest extends TestCase
         $role = new Role(['name' => 'Superuser', 'description' => '']);
         $role->id = 1;
         $role->save();
+    }
+
+    protected function tearDown(): void
+    {
+        Request::setTrustedHosts([]);
+
+        parent::tearDown();
     }
 
     /**
@@ -79,6 +90,77 @@ final class ServerSettingsTest extends TestCase
         $this->assertTrue($trusted('kos.lab'));
         $this->assertFalse($trusted('10.0.0.50'));
         $this->assertFalse($trusted('other.example.com'));
+    }
+
+    /**
+     * Someone opens kOS from an old bookmark that uses another name for the server.
+     *
+     * Why: an error page would not tell them where kOS is.
+     *
+     * Expects: sent to the same page at APP_URL. The redirect is temporary, because browsers
+     * remember a permanent one even after a wrong APP_URL is corrected.
+     */
+    #[TestWith(['/login'])]
+    #[TestWith(['/reports/member-status-report?status=active&page=2'])]
+    public function test_opening_a_page_by_another_name_goes_to_the_right_address(string $page): void
+    {
+        $this->trustOnly('https://kos.example.org');
+
+        $this->get('http://old-name.example.com'.$page)
+            ->assertStatus(302)
+            ->assertHeader('Location', 'https://kos.example.org'.$page);
+    }
+
+    /**
+     * A door, a tool, another program or a submitted form uses a name that is not listed.
+     *
+     * Why: a redirect drops what was sent, such as a door's swipes. After an error, the door
+     * keeps them and tries again.
+     *
+     * Expects: refused with a 400, never redirected.
+     */
+    #[TestWith(['POST', '/keys'])]
+    #[TestWith(['GET', '/keys'])]
+    #[TestWith(['GET', '/api/user_statuses'])]
+    #[TestWith(['POST', '/password/email'])]
+    #[TestWith(['POST', '/deploy'])]
+    public function test_devices_programs_and_forms_are_refused_by_another_name(string $method, string $path): void
+    {
+        $this->trustOnly('https://kos.example.org');
+
+        $this->call($method, 'http://old-name.example.com'.$path)->assertStatus(400);
+    }
+
+    /**
+     * APP_URL was left without "https://", so kOS can't tell its own address from it.
+     *
+     * Expects: a 400, not a redirect to a broken address.
+     */
+    public function test_nobody_is_redirected_when_app_url_is_not_a_full_address(): void
+    {
+        config(['app.trusted_hosts' => ['10.0.0.5']]);
+        $this->trustOnly('kos.example.org');
+
+        $this->get('http://old-name.example.com/login')->assertStatus(400);
+    }
+
+    /**
+     * Someone uses kOS by a name that is listed in TRUSTED_HOSTS, such as an address that only
+     * works at the lab, and that causes an email.
+     *
+     * Why: the person who gets the email may not be able to open that address.
+     *
+     * Expects: the photo in a membership application and the link in a Slack invitation both
+     * use APP_URL.
+     */
+    public function test_links_in_emails_use_app_url(): void
+    {
+        config(['app.url' => 'https://kos.example.org', 'kwartzlabos.membership_app.admin.to' => 'board@example.org']);
+
+        $this->submitApplication('lab.applicant@example.org', 'http://10.0.0.5')->assertRedirect();
+
+        Mail::assertQueued(MemberApp::class, fn (MemberApp $mail) => $mail->photo === 'https://kos.example.org/storage/images/users/photo-file.jpeg');
+        $this->assertStringStartsWith('https://kos.example.org/slack', (new SlackInvite($this->member()))->inviteUrl);
     }
 
     /**
@@ -134,17 +216,24 @@ final class ServerSettingsTest extends TestCase
         $viaProxy('10.0.0.99')->assertRedirect();
     }
 
+    /** Turns on the host check, which Laravel skips while tests run, for a server with this APP_URL. */
+    private function trustOnly(string $app_url): void
+    {
+        config(['app.url' => $app_url]);
+        Request::setTrustedHosts((new TrustHosts(app()))->hosts());
+    }
+
     /**
      * Submits the membership application (form 1, from the forms seeder) as a signed-in member,
      * with mail faked and the Slack announcement stubbed out.
      */
-    private function submitApplication(string $email)
+    private function submitApplication(string $email, string $site = '')
     {
         $this->seed(FormsTableSeeder::class);
         Mail::fake();
         $this->mock(KosBot::class)->shouldReceive('postNewAppplicantMessage')->once();
 
-        return $this->actingAs($this->member())->post('/forms/1/save', [
+        return $this->actingAs($this->member())->post($site.'/forms/1/save', [
             'form_id' => 1, 'element-cdf75849-ccb8-4cdf' => 'i',
             'first_name' => 'New', 'last_name' => 'Applicant', 'email' => $email,
             'phone' => '(123) 456-7890', 'address' => '1 Any Street', 'city' => 'Kitchener',

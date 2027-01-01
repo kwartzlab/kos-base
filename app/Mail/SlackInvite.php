@@ -20,7 +20,7 @@ class SlackInvite extends Mailable implements ShouldQueue
     public function __construct(User $user)
     {
         $this->user = $user;
-        $this->inviteUrl = route('slack.invite', ['t' => Crypt::encrypt($user->id)]);
+        $this->inviteUrl = rtrim(config('app.url'), '/').route('slack.invite', ['t' => Crypt::encrypt($user->id)], false);
     }
 
     public function build()

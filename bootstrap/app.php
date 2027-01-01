@@ -10,6 +10,8 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\HandleCors;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
+use Symfony\Component\HttpFoundation\Exception\SuspiciousOperationException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -55,6 +57,19 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Someone who opens a page by a host name that isn't trusted (see trustHosts above), such as
+        // an old bookmark, is sent to the same page at APP_URL. Gatekeepers, API clients and submitted
+        // forms keep the 400: a redirect would drop what they sent, such as a door's swipes.
+        $exceptions->render(function (BadRequestHttpException $e, Request $request) {
+            $app_url = (string) config('app.url');
+            $opens_a_page = $request->isMethodSafe() && ! $request->is('keys', 'keys/*', 'api', 'api/*');
+
+            if ($e->getPrevious() instanceof SuspiciousOperationException && $opens_a_page && parse_url($app_url, PHP_URL_HOST)) {
+                // temporary, because browsers remember a permanent redirect even after APP_URL is corrected
+                return redirect()->away(rtrim($app_url, '/').'/'.ltrim($request->getRequestUri(), '/'), 302);
+            }
+        });
+
         // API clients get errors as JSON, whatever their Accept header says.
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api', 'api/*') || $request->expectsJson());
     })->create();
