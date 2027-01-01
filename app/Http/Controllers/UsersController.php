@@ -13,10 +13,14 @@ use App\Traits\UserStatusTrait;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class UsersController extends Controller
@@ -45,19 +49,6 @@ class UsersController extends Controller
         $user_status = ['all' => ['name' => 'All']] + $user_status;
 
         return view('users.index', compact('users', 'filter', 'user_status'));
-    }
-
-    private function generate_random_password()
-    {
-        $characters = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$%^&*()_+-=';
-
-        $string = '';
-        $max = strlen($characters) - 1;
-        for ($i = 0; $i < 32; $i++) {
-            $string .= $characters[mt_rand(0, 16)];
-        }
-
-        return $string;
     }
 
     /**
@@ -240,14 +231,25 @@ class UsersController extends Controller
                 'last_name' => 'required',
                 'first_preferred' => 'required',
                 'last_preferred' => 'required',
-                'email' => 'required',
+                'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
                 // The address columns cannot be null; blank fields arrive as null.
                 'address' => 'required',
                 'city' => 'required',
                 'province' => 'required',
                 'postal' => 'required',
-                'password' => 'confirmed',
+                'password' => ['nullable', 'string', 'confirmed', Password::defaults()],
             ]);
+
+            // an email address or a password lets someone sign in as this person
+            if (! Auth::user()->can_change_sign_in_of($user)) {
+                $denied = 'This person has permissions that you do not have, so you cannot change their email address or password.';
+                if ($request->input('email') !== $user->email) {
+                    throw ValidationException::withMessages(['email' => $denied]);
+                }
+                if ($request->filled('password')) {
+                    throw ValidationException::withMessages(['password' => $denied]);
+                }
+            }
 
             $user->first_name = $request->input('first_name');
             $user->last_name = $request->input('last_name');
@@ -331,6 +333,9 @@ class UsersController extends Controller
 
             // check specified flag and toggle it
             if ($user->flags->contains('flag', $flag)) {
+                // fobs can always be disabled, but turning them on again follows the rule for changing them
+                abort_if($flag === UserFlag::FLAG_KEYS_DISABLED && ! Auth::user()->can_change_sign_in_of($user), 403);
+
                 $user->flags()->where('flag', $flag)->get()->each->delete();
             } else {
                 $flag = new UserFlag(['flag' => $flag]);
@@ -344,7 +349,9 @@ class UsersController extends Controller
     // delete single key
     public function destroy_key($user_id, $key_id): RedirectResponse
     {
-        User::findOrFail($user_id);
+        $user = User::findOrFail($user_id);
+        abort_unless(Auth::user()->can_change_sign_in_of($user), 403);
+
         $key = Key::where(['id' => $key_id, 'user_id' => $user_id])->firstOrFail();
         $key->delete();
 

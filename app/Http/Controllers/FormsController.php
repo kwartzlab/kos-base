@@ -243,8 +243,8 @@ class FormsController extends Controller
 
         $string = '';
         $max = strlen($characters) - 1;
-        for ($i = 0; $i < 12; $i++) {
-            $string .= $characters[mt_rand(0, 16)];
+        for ($i = 0; $i < 32; $i++) {
+            $string .= $characters[random_int(0, $max)];
         }
 
         return $string;

@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class MembersController extends Controller
@@ -159,12 +161,12 @@ class MembersController extends Controller
         $user = User::findOrFail($id);
 
         $request->validate([
-            'email' => 'required|unique:users,email,'.$user->id,
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
             'address' => 'required',
             'city' => 'required',
             'province' => 'required',
             'postal' => 'required',
-            'password' => 'confirmed',
+            'password' => ['nullable', 'string', 'confirmed', Password::defaults()],
         ]);
 
         // ensure we're only editing our own profiles...

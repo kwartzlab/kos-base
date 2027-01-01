@@ -45,6 +45,8 @@ The pieces are:
 
 The role with id 1 is the superuser role. It passes every gate without needing any permissions. Only a superuser can open or change it, and kOS will not delete it or remove its last member. Nobody except a superuser can give themselves a role, or change a role they hold.
 
+An email address, a password and a fob each let someone act as a member. So nobody can change those of a person who has a permission that they don't have. `User::can_change_sign_in_of()` decides this, for the member page and the kiosk. Disabling a person's fobs is always possible for someone with `manage-users`, so that a lost fob can be stopped quickly. Turning them on again follows the rule.
+
 Some decisions are not about roles. Team leads can edit their own team, except for who leads it, and approved trainers can pass training requests for their own tool. Those checks are methods on [Team](../../app/Models/Team.php) and [Gatekeeper](../../app/Models/Gatekeeper.php), called from the controllers.
 
 To add a page that only some roles can see, follow the steps in [Request flow](request-flow.md#where-to-add-new-code).

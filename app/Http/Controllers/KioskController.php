@@ -207,6 +207,22 @@ class KioskController extends Controller
             $rfid = md5($request->input('rfid'));
             $key = Key::where('rfid', $rfid)->first();
 
+            // a fob signs its owner in, so neither giving nor taking one is allowed for someone with
+            // permissions that the signed-in user doesn't have
+            $owners = User::whereIn('id', [$request->input('user_id'), $key?->user_id])->get();
+            if ($owners->contains(fn ($owner) => ! \Auth::user()->can_change_sign_in_of($owner))) {
+                $page = [
+                    'title' => 'Not Allowed',
+                    'icon' => 'error',
+                    'heading' => 'Not Allowed',
+                    'subheading' => 'This person has permissions that you do not have',
+                    'refresh' => 10,
+                    'refresh_url' => '/kiosk',
+                ];
+
+                return view('kiosk.page', compact('page'));
+            }
+
             // if key already exists in db, delete it
             if ($key != null) {
                 $key->delete();

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -304,6 +305,27 @@ class User extends Authenticatable implements AuditableContract
             ->join('user_roles', 'user_roles.role_id', '=', 'role_permissions.role_id')
             ->where('user_roles.user_id', $this->id)
             ->exists();
+    }
+
+    /*
+     * May this user change the email address, password or fobs of $other? Each of those lets someone
+     * act as $other, so only if $other has no permission that this user doesn't have. The superuser
+     * role counts as having every permission.
+     */
+    public function can_change_sign_in_of(User $other): bool
+    {
+        if ($this->id === $other->id || $this->is_superuser()) {
+            return true;
+        }
+
+        return ! $other->is_superuser() && $other->permission_list()->diff($this->permission_list())->isEmpty();
+    }
+
+    // every permission that the user's roles grant, written as object:operation
+    private function permission_list(): Collection
+    {
+        return RolePermission::whereIn('role_id', $this->roles()->pluck('role_id'))->get()->toBase()
+            ->map(fn ($permission) => $permission->object.':'.$permission->operation);
     }
 
     // can the user program the system?

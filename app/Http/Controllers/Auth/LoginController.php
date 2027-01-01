@@ -32,7 +32,8 @@ class LoginController extends Controller
 
     public function showLoginForm(): View
     {
-        if (! session()->has('url.intended')) {
+        // return to the page they came from, but only to one in kOS: the browser can name any site
+        if (! session()->has('url.intended') && str_starts_with(url()->previous(), url('/').'/')) {
             session(['url.intended' => url()->previous()]);
         }
 
