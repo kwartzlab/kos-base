@@ -92,6 +92,7 @@ This is not every rule kOS has. If you find a way to break one, report it as [SE
 | R17 | A tool gets the fobs of active members who are authorized on it, and nobody else's. | [KeysControllerTest](../tests/Feature/Http/Controllers/KeysControllerTest.php) |
 | R18 | Fob use is saved with the time the device recorded, and linked to the member. An unknown fob is recorded too. | [KeysControllerTest](../tests/Feature/Http/Controllers/KeysControllerTest.php) |
 | R19 | The exchange with gatekeepers keeps its shape: the same addresses and field names, and the result code in the body. Devices already on the wall depend on it. | [KeysControllerTest](../tests/Feature/Http/Controllers/KeysControllerTest.php) |
+| R34 | A gatekeeper with recorded fob use cannot be deleted. | [AuditLogGapsTest](../tests/Feature/Audit/AuditLogGapsTest.php) |
 
 **Membership applications**
 
@@ -118,6 +119,7 @@ This is not every rule kOS has. If you find a way to break one, report it as [SE
 | R28 | A status change dated today applies at once. One dated later waits for its date. | [StatusChangesTest](../tests/Feature/Http/Controllers/UsersController/StatusChangesTest.php), [ProcessUserStatusUpdatesTest](../tests/Feature/Console/ProcessUserStatusUpdatesTest.php) |
 | R29 | One member with missing data never stops the nightly status job for everyone else. | [ProcessUserStatusUpdatesTest](../tests/Feature/Console/ProcessUserStatusUpdatesTest.php) |
 | R30 | A command that can't do its job says why and exits with an error. | [CommandExitCodesTest](../tests/Feature/Console/CommandExitCodesTest.php) |
+| R35 | Deleting audited records writes an audit entry for each one, even when many go at once. | [AuditLogGapsTest](../tests/Feature/Audit/AuditLogGapsTest.php), [NoBulkWritesOnAuditedModelsTest](../tests/Feature/Audit/NoBulkWritesOnAuditedModelsTest.php) |
 
 **Running the site**
 

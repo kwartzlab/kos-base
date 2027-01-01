@@ -181,7 +181,8 @@ class FormsController extends Controller
 
             $message = 'Form created successfully.';
 
-            return redirect('/forms/'.$form->id)->with('success', $message);
+            // a disabled form has no page to go to
+            return redirect($form->status === 'disabled' ? '/forms' : '/forms/'.$form->id)->with('success', $message);
         } else {
             $message = 'You do not have access to that resource.';
 
@@ -198,6 +199,8 @@ class FormsController extends Controller
     public function show($id)
     {
         $form = Form::findOrFail($id);
+        // a disabled form is answered as if it didn't exist
+        abort_if($form->status === 'disabled', 404);
         \Session::flash('skip_individual_errors', 1);
 
         $form_fields = json_decode($form->fields);
@@ -282,6 +285,8 @@ class FormsController extends Controller
         session(['last_image_upload' => null]);
 
         $form = Form::findOrFail($request->input('form_id'));
+        // a disabled form takes no submissions
+        abort_if($form->status === 'disabled', 404);
 
         $form_fields = json_decode($form->fields);
 

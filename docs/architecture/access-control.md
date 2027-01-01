@@ -53,7 +53,7 @@ To add a page that only some roles can see, follow the steps in [Request flow](r
 
 A **tool authorization** is a row in `authorizations` that links one member to one gatekeeper. A member gets one in either of two ways:
 
-- They ask for training, and an approved trainer for that tool marks the request as passed. These pages are not linked from the menu.
+- An approved trainer for that tool marks their training request as passed. Members cannot make new requests: that feature was never finished and is turned off, so this covers only requests already in the database.
 - An approved trainer for that tool adds it directly, from the tool's dashboard page.
 
 Approved trainers can also revoke it there. Someone with the `manage-gatekeepers` permission can also add and revoke authorizations.
