@@ -74,6 +74,8 @@ final class FormsControllerTest extends TestCase
     {
         parent::setUp();
         $this->seed(FormsTableSeeder::class);
+        // the list addresses come from .env and are empty by default; these tests need them set
+        config(['kwartzlabos.membership_app.admin.to' => 'board@example.org', 'kwartzlabos.membership_app.members.to' => 'members@example.org']);
 
         $this->mailerOriginal = Mail::getFacadeRoot();
         Mail::fake();
@@ -164,7 +166,7 @@ final class FormsControllerTest extends TestCase
      * and the application still goes through.
      *
      * Why: sending an email with no recipient fails, which would lose the applicant's submission
-     * at the last step. The addresses are set in config/kwartzlabos.php.
+     * at the last step. The addresses are set in .env (MEMBER_APP_ADMIN_TO, MEMBER_APP_MEMBERS_TO).
      *
      * Expects: only the admins' copy is queued, the applicant's account is created, and the
      * missing copy is logged.

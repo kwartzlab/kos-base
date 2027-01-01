@@ -120,6 +120,18 @@ final class PhotoFilesTest extends TestCase
         $this->assertFileExists("{$this->publicPath}/storage/images/{$type}/{$name}.jpeg");
     }
 
+    /**
+     * Uploads save into a folder that must already exist, and a new server only has the folders
+     * that come with the code.
+     *
+     * Expects: each kind of photo has its folder in the repository.
+     */
+    #[DataProvider('photoTypes')]
+    public function test_each_kind_of_photo_has_its_folder_on_a_new_server(string $type): void
+    {
+        $this->assertFileExists(base_path("storage/app/public/images/{$type}/.gitkeep"));
+    }
+
     public static function photoTypes(): array
     {
         return [['users'], ['teams'], ['gatekeepers']];

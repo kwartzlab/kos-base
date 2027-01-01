@@ -147,7 +147,7 @@ final class CommandExitCodesTest extends TestCase
             'submitted_by' => $member->id, 'user_id' => $member->id,
             'submitter_ip' => '192.0.2.1', 'submitter_agent' => 'Mozilla/5.0', 'data' => '{}',
         ]);
-        config(['kwartzlabos.membership_app.admin.to' => null]);
+        config(['kwartzlabos.membership_app.admin.to' => null, 'kwartzlabos.membership_app.members.to' => 'members@example.org']);
 
         $this->artisan('email:memberapp', ['--email' => $member->email])->expectsOutputToContain('No address is configured for the admin copy')->assertFailed();
         Mail::assertNothingQueued();
