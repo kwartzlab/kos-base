@@ -137,7 +137,7 @@ final class NotAllowedTest extends TestCase
         $member = User::factory()->active()->create();
         $assignment = UserRole::query()->create(['user_id' => $member->id, 'role_id' => $role->id]);
 
-        $this->get("/roles/{$role->id}/remove_user/{$member->id}")->assertRedirect("/roles/{$role->id}/edit");
+        $this->post("/roles/{$role->id}/remove_user/{$member->id}")->assertRedirect("/roles/{$role->id}/edit");
 
         $this->assertFalse(UserRole::query()->where('id', $assignment->id)->exists());
         $this->assertTrue(Audit::query()->where(['auditable_type' => UserRole::class, 'auditable_id' => $assignment->id, 'event' => 'deleted'])->exists());

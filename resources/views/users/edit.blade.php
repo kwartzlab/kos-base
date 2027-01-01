@@ -148,7 +148,10 @@
                 <td>{{ $key->created_at->diffForHumans() }}</td>
                 <td>
                 @if (Auth::user()->can_change_sign_in_of($user))
-                <a class="btn btn-danger btn-sm" href="/users/{{ $user->id }}/destroy_key/{{ $key->id }}" role="button">Delete</a>
+                <form method="post" action="/users/{{ $user->id }}/destroy_key/{{ $key->id }}">
+                  {{ csrf_field() }}
+                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                </form>
                 @endif
                 </td>
               </tr>
@@ -493,7 +496,7 @@
 
         jQuery.ajax({
           url: "{{ url('/users') }}" + '/' + user_id + '/toggle_flag/' + user_flag,
-          method: 'get',
+          method: 'post',
           success: function(result){
             flag_checkbox.prop("checked", !flag_checkbox.prop("checked"));
             return true

@@ -55,11 +55,11 @@ Route::middleware('auth')->group(function () {
     // override default resource routes so all users can access
     Route::get('/users/create', [UsersController::class, 'create']);
     Route::get('/users/index/{filter?}', [UsersController::class, 'index'])->middleware(['auth', 'can:manage-users']);
-    Route::get('/users/{user}/destroy_key/{key}', [UsersController::class, 'destroy_key'])->middleware(['auth', 'can:manage-keys']);
+    Route::post('/users/{user}/destroy_key/{key}', [UsersController::class, 'destroy_key'])->middleware(['auth', 'can:manage-keys']);
     Route::post('/users/{id}/status', [UsersController::class, 'update_status'])->middleware(['auth', 'can:manage-users']);
     Route::delete('/users/{id}/status', [UsersController::class, 'update_status'])->middleware(['auth', 'can:manage-users']);
     Route::post('/users/check_attributes', [UsersController::class, 'check_attributes'])->middleware(['auth']);
-    Route::get('/users/{id}/toggle_flag/{flag}', [UsersController::class, 'toggle_flag'])->middleware(['auth', 'can:manage-users']);
+    Route::post('/users/{id}/toggle_flag/{flag}', [UsersController::class, 'toggle_flag'])->middleware(['auth', 'can:manage-users']);
 });
 
 // Member Directory
@@ -91,7 +91,7 @@ Route::get('/keys', [KeysController::class, 'index']);
 // User Roles
 Route::middleware(['auth', 'can:manage-roles'])->group(function () {
     Route::resource('roles', RoleController::class)->except(['show']);
-    Route::get('/roles/{id}/remove_user/{key}', [RoleController::class, 'remove_user']);
+    Route::post('/roles/{id}/remove_user/{key}', [RoleController::class, 'remove_user']);
     Route::post('/roles/{id}/add_user', [RoleController::class, 'add_user']);
 });
 
@@ -122,7 +122,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/teams/manage', [TeamsController::class, 'manage']);
     // Members asking for training was never finished and is turned off; trainers still work
     // through the requests already in the database. See TeamsController::training_request.
-    Route::get('/teams/training_cancel/{request_id}', [TeamsController::class, 'training_cancel']);
+    Route::post('/teams/training_cancel/{request_id}', [TeamsController::class, 'training_cancel']);
     Route::post('/teams/training_pass/{request_id}', [TeamsController::class, 'training_pass']);
     Route::post('/teams/training_fail/{request_id}', [TeamsController::class, 'training_fail']);
     Route::get('/teams/{team_id}/requests/{request_type}', [TeamsController::class, 'requests']);

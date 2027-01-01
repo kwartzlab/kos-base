@@ -270,8 +270,8 @@ final class AuthorizationFixesTest extends TestCase
         $mine = $this->trainingRequest($this->member);
         $theirs = $this->trainingRequest(User::factory()->create());
 
-        $this->actingAs($this->member)->get('/teams/training_cancel/'.$mine->id)->assertJson(['status' => 'error']);
-        $this->actingAs($this->member)->get('/teams/training_cancel/'.$theirs->id)->assertJson(['status' => 'error']);
+        $this->actingAs($this->member)->post('/teams/training_cancel/'.$mine->id)->assertJson(['status' => 'error']);
+        $this->actingAs($this->member)->post('/teams/training_cancel/'.$theirs->id)->assertJson(['status' => 'error']);
 
         $this->assertSame('new', $mine->fresh()->status);
         $this->assertSame('new', $theirs->fresh()->status);
@@ -299,7 +299,7 @@ final class AuthorizationFixesTest extends TestCase
             ->assertDontSee('Did Not Finish')
             ->assertDontSee('Cancel Request');
 
-        $this->actingAs($pending)->get('/teams/training_cancel/'.$request->id)->assertJson(['status' => 'error']);
+        $this->actingAs($pending)->post('/teams/training_cancel/'.$request->id)->assertJson(['status' => 'error']);
 
         $this->assertSame('new', $request->fresh()->status);
     }
@@ -324,7 +324,7 @@ final class AuthorizationFixesTest extends TestCase
             ->assertSee('Did Not Finish')
             ->assertSee('Cancel Request');
 
-        $this->actingAs($trainer)->get('/teams/training_cancel/'.$request->id)->assertJson(['status' => 'success']);
+        $this->actingAs($trainer)->post('/teams/training_cancel/'.$request->id)->assertJson(['status' => 'success']);
 
         $this->assertSame('cancelled', $request->fresh()->status);
     }

@@ -172,7 +172,7 @@ final class AuditLogGapsTest extends TestCase
         $member = $this->member();
 
         $flag = UserFlag::query()->create(['user_id' => $member->id, 'flag' => 'keys_disabled']);
-        $this->actingAs($this->superuser())->get("/users/{$member->id}/toggle_flag/keys_disabled")->assertOk();
+        $this->actingAs($this->superuser())->post("/users/{$member->id}/toggle_flag/keys_disabled")->assertOk();
         $this->assertTrue($this->deletedAudit(UserFlag::class, $flag->id)->exists(), 'admin switch');
 
         $flag = UserFlag::query()->create(['user_id' => $member->id, 'flag' => 'keys_disabled']);

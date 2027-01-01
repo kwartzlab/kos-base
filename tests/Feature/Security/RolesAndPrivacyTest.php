@@ -76,7 +76,7 @@ final class RolesAndPrivacyTest extends TestCase
         $this->actingAs($manager)->get('/roles/1/edit')->assertForbidden();
         $this->actingAs($manager)->put('/roles/1', ['name' => 'Renamed'])->assertForbidden();
         $this->actingAs($manager)->post('/roles/1/add_user', ['assign-user' => $other->id])->assertForbidden();
-        $this->actingAs($manager)->get("/roles/1/remove_user/{$superuser->id}")->assertForbidden();
+        $this->actingAs($manager)->post("/roles/1/remove_user/{$superuser->id}")->assertForbidden();
 
         $this->assertSame('Superuser', Role::query()->find(1)->name);
         $this->assertFalse(UserRole::query()->where(['user_id' => $other->id, 'role_id' => 1])->exists());
