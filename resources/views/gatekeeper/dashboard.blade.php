@@ -135,7 +135,7 @@
 
                            </td>
                            <td>
-                              <a href="/members/{{ $trainer->user->id }}/profile/" class="btn btn-primary btn-sm" id="btnprofile" role="button"><i class="fas fa-user"></i>&nbsp;&nbsp;Profile</a>&nbsp;&nbsp;
+                              @if($trainer->user->profile_is_open())<a href="/members/{{ $trainer->user->id }}/profile/" class="btn btn-primary btn-sm" id="btnprofile" role="button"><i class="fas fa-user"></i>&nbsp;&nbsp;Profile</a>&nbsp;&nbsp;@endif
                               @if((($has_team) && ($team->is_lead(\Auth::user()->id))) || (\Auth::user()->can('manage-gatekeepers')))
                                  <button class="btn btn-danger btn-sm remove_button" data-record-id="{{ $trainer->user->id }}" data-toggle="modal" data-target="#confirm-delete-trainer"><i class="fas fa-ban"></i> Remove</button>
                               @endif
@@ -173,7 +173,7 @@
 
                            </td>
                            <td>
-                              <a href="/members/{{ $maintainer->user->id }}/profile/" class="btn btn-primary btn-sm" id="btnprofile" role="button"><i class="fas fa-user"></i>&nbsp;&nbsp;Profile</a>&nbsp;&nbsp;
+                              @if($maintainer->user->profile_is_open())<a href="/members/{{ $maintainer->user->id }}/profile/" class="btn btn-primary btn-sm" id="btnprofile" role="button"><i class="fas fa-user"></i>&nbsp;&nbsp;Profile</a>&nbsp;&nbsp;@endif
                               @if((($has_team) && ($team->is_lead(\Auth::user()->id))) || (\Auth::user()->can('manage-gatekeepers')))
                                  <button class="btn btn-danger btn-sm remove_button" data-record-id="{{ $maintainer->user->id }}" data-toggle="modal" data-target="#confirm-delete-maintainer"><i class="fas fa-ban"></i> Remove</button>
                               @endif
@@ -245,7 +245,7 @@
                               <td>{{ $gkauth->user->get_name() }}</td>
                               <td>{{ $gkauth->created_at->diffForHumans() }}</td>
                               <td>
-                                 <a href="/members/{{ $gkauth->user->id }}/profile/" class="btn btn-primary btn-sm" id="btnprofile" role="button"><i class="fas fa-user"></i>&nbsp;&nbsp;Profile</a>&nbsp;&nbsp;
+                                 @if($gkauth->user->profile_is_open())<a href="/members/{{ $gkauth->user->id }}/profile/" class="btn btn-primary btn-sm" id="btnprofile" role="button"><i class="fas fa-user"></i>&nbsp;&nbsp;Profile</a>&nbsp;&nbsp;@endif
                                  @if($gatekeeper->is_active_trainer())
                                     <button class="btn btn-danger btn-sm revoke_button" data-record-id="{{ $gkauth->id }}" data-record-title="{{ $gkauth->user->get_name() }}" data-toggle="modal" data-target="#confirm-delete-authorization"><i class="fas fa-ban"></i> Revoke</button>
                                  @endif

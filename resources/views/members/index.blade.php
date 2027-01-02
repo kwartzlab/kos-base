@@ -15,7 +15,7 @@
       <table class="table table-striped" id="data-table">
          <thead><tr>
             <th>Name</th>
-            <th>Email</th>
+            @if($shows_email)<th>Email</th>@endif
             <th>Joined</th>
             <th>Status</th>
             <th>Team(s)</th>
@@ -25,7 +25,7 @@
             @foreach($users as $user)
                <tr>
                   <td>{{ $user->get_name() }}</td>
-                  <td>{{ $user->email }}</td>
+                  @if($shows_email)<td>{{ $user->email }}</td>@endif
                   <td nowrap>@isset($user->date_admitted) {{ $user->date_admitted->toDateString() }} @endisset</td>
                   <td>@include('users.status')
                   @php ($roles = $user->roles()->get())
@@ -73,11 +73,13 @@
 				"language": {
 					"emptyTable": "No results???"
 				},
+                                @if($shows_email)
                                 // Enable member search by email without displaying the email address.
                                 columnDefs: [{
                                         targets: 1, // Email column
                                         visible: false
                                 }]
+                                @endif
 			});
 
             // Hiding a column with data tables gives the table a goofy behaviour where the table itself shrinks in width.

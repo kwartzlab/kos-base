@@ -44,14 +44,14 @@
                         @if (count($trainers)>0)
                            <h5 style="margin-bottom:0px;">Trainers</h5>
                            @foreach($trainers as $trainer)
-                              <a href="/members/{{ $trainer->user()->first()->id }}/profile" title="View Profile"><span class="badge badge-primary badge-large">{{ $trainer->user()->first()->get_name() }}</span></a>&nbsp;
+                              <a @if($trainer->user()->first()->profile_is_open()) href="/members/{{ $trainer->user()->first()->id }}/profile" @endif title="View Profile"><span class="badge badge-primary badge-large">{{ $trainer->user()->first()->get_name() }}</span></a>&nbsp;
                            @endforeach
                         @endif
                         @php ($maintainers = $gatekeeper->maintainers()->get())
                            @if (count($maintainers)>0)
                            <h5 style="margin-top:15px;margin-bottom:0px;">Maintainers</h5>
                            @foreach($maintainers as $maintainer)
-                              <a href="/members/{{ $maintainer->user()->first()->id }}/profile" title="View Profile"><span class="badge badge-primary badge-large">{{ $maintainer->user()->first()->get_name() }}</span></a>&nbsp;
+                              <a @if($maintainer->user()->first()->profile_is_open()) href="/members/{{ $maintainer->user()->first()->id }}/profile" @endif title="View Profile"><span class="badge badge-primary badge-large">{{ $maintainer->user()->first()->get_name() }}</span></a>&nbsp;
                            @endforeach
                         @endif
                         @if ($gatekeeper->wiki_page)

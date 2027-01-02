@@ -82,6 +82,9 @@
           </div>
 
         <h3 class="form-heading">Change Password</h3>
+        @if (! Auth::user()->can_change_sign_in_of($user))
+          <p class="text-danger">This person has permissions that you do not have, so you cannot change their email address, password or fobs.</p>
+        @endif
         <p><em>Complete both fields below to change the user's password. The user will be immediately logged out of kOS and will need to log back in using their new password.</em></p>
           <div class="row">
             <div class="form-group col-md-6">
@@ -144,7 +147,9 @@
                 <td>{{ $key->description }}</td>
                 <td>{{ $key->created_at->diffForHumans() }}</td>
                 <td>
+                @if (Auth::user()->can_change_sign_in_of($user))
                 <a class="btn btn-danger btn-sm" href="/users/{{ $user->id }}/destroy_key/{{ $key->id }}" role="button">Delete</a>
+                @endif
                 </td>
               </tr>
             @endforeach

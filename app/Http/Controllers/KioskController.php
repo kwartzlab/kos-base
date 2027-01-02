@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Key;
 use App\Models\User;
+use App\Models\UserFlag;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -43,7 +44,10 @@ class KioskController extends Controller
             // check user
             $user = $key->user()->first();
             if ($user != null) {
-                if ($user->status == 'active') {
+                if ($user->flags->contains('flag', UserFlag::FLAG_KEYS_DISABLED)) {
+                    // the same answer the doors give: disabled keys open nothing, the kiosk included
+                    $error_message = 'Access Denied';
+                } elseif ($user->status == 'active') {
                     // log user in and redirect to main menu
                     \Auth::loginUsingId($user->id);
 
@@ -202,6 +206,22 @@ class KioskController extends Controller
         if ($request->has('yes')) {
             $rfid = md5($request->input('rfid'));
             $key = Key::where('rfid', $rfid)->first();
+
+            // a fob signs its owner in, so neither giving nor taking one is allowed for someone with
+            // permissions that the signed-in user doesn't have
+            $owners = User::whereIn('id', [$request->input('user_id'), $key?->user_id])->get();
+            if ($owners->contains(fn ($owner) => ! \Auth::user()->can_change_sign_in_of($owner))) {
+                $page = [
+                    'title' => 'Not Allowed',
+                    'icon' => 'error',
+                    'heading' => 'Not Allowed',
+                    'subheading' => 'This person has permissions that you do not have',
+                    'refresh' => 10,
+                    'refresh_url' => '/kiosk',
+                ];
+
+                return view('kiosk.page', compact('page'));
+            }
 
             // if key already exists in db, delete it
             if ($key != null) {

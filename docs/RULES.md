@@ -62,6 +62,9 @@ This is not every rule kOS has. If you find a way to break one, report it as [SE
 | R2 | Anyone whose status is not `active` or `hiatus` is logged out on their next click. | [CheckUserStatusTest](../tests/Feature/Http/Middleware/CheckUserStatusTest.php) |
 | R3 | Every API address needs a valid token, except the public member count. Unknown, revoked and expired tokens are refused. | [ApiTest](../tests/Feature/Http/Controllers/Api/ApiTest.php) |
 | R4 | Repeated wrong passwords make that person wait before trying again. | No test yet |
+| R36 | The password reset page gives the same answer whether or not an email address has an account. | [RolesAndPrivacyTest](../tests/Feature/Security/RolesAndPrivacyTest.php) |
+| R45 | A new password has at least 8 characters and a new email address is a valid one, on every page that sets them. | [AccountChangesTest](../tests/Feature/Security/AccountChangesTest.php) |
+| R46 | Signing in leads to a page in kOS, never to another site. | [AccountChangesTest](../tests/Feature/Security/AccountChangesTest.php) |
 
 **What people can do in the webapp**
 
@@ -74,6 +77,8 @@ This is not every rule kOS has. If you find a way to break one, report it as [SE
 | R9 | Only people with the `manage-users` permission can change a member's status. | [StatusChangesTest](../tests/Feature/Http/Controllers/UsersController/StatusChangesTest.php) |
 | R10 | Each report needs its own permission as well as access to the reports area. | [PermissionsTest](../tests/Feature/Http/PermissionsTest.php) |
 | R11 | The `/devinfo` page is for superusers only. | [DevInfoControllerTest](../tests/Feature/Http/Controllers/DevInfoControllerTest.php) |
+| R37 | Only a superuser can open or change the Superuser role. Nobody else gives themselves a role or changes a role they hold. | [RolesAndPrivacyTest](../tests/Feature/Security/RolesAndPrivacyTest.php) |
+| R47 | Nobody changes the email address or password of someone who has a permission that they don't have, or adds, moves, deletes or turns on that person's fobs. Anyone who manages users can still disable those fobs. | [AccountChangesTest](../tests/Feature/Security/AccountChangesTest.php) |
 
 **Teams and training**
 
@@ -93,6 +98,7 @@ This is not every rule kOS has. If you find a way to break one, report it as [SE
 | R18 | Fob use is saved with the time the device recorded, and linked to the member. An unknown fob is recorded too. | [KeysControllerTest](../tests/Feature/Http/Controllers/KeysControllerTest.php) |
 | R19 | The exchange with gatekeepers keeps its shape: the same addresses and field names, and the result code in the body. Devices already on the wall depend on it. | [KeysControllerTest](../tests/Feature/Http/Controllers/KeysControllerTest.php) |
 | R34 | A gatekeeper with recorded fob use cannot be deleted. | [AuditLogGapsTest](../tests/Feature/Audit/AuditLogGapsTest.php) |
+| R38 | The kiosk signs in only active members whose fobs are not disabled, and limits repeated tries. | [RolesAndPrivacyTest](../tests/Feature/Security/RolesAndPrivacyTest.php) |
 
 **Membership applications**
 
@@ -109,6 +115,7 @@ This is not every rule kOS has. If you find a way to break one, report it as [SE
 | R23 | The API's member list has only the fields named in the test. A new column never appears there by accident. | [ApiTest](../tests/Feature/Http/Controllers/Api/ApiTest.php) |
 | R24 | A form submission opens only for the people named in the test. | [NotAllowedTest](../tests/Feature/Http/NotAllowedTest.php) |
 | R25 | Photo uploads accept only images. Replacing a photo removes only that photo's files. | [PhotoFilesTest](../tests/Feature/Security/PhotoFilesTest.php) |
+| R39 | The member directory and profiles show an email address only to that member and to people with `manage-users`. | [RolesAndPrivacyTest](../tests/Feature/Security/RolesAndPrivacyTest.php) |
 
 **Records and nightly jobs**
 

@@ -38,7 +38,7 @@ class GatekeepersController extends Controller
         }
     }
 
-    // generates a pseudo-random authentication key for gatekeeper devices
+    // generates a random authentication key for gatekeeper devices
     public function generate_auth_key()
     {
         $characters = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -46,7 +46,7 @@ class GatekeepersController extends Controller
         $string = '';
         $max = strlen($characters) - 1;
         for ($i = 0; $i < 32; $i++) {
-            $string .= $characters[mt_rand(0, $max)];
+            $string .= $characters[random_int(0, $max)];
         }
 
         return $string;

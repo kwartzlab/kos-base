@@ -157,7 +157,7 @@
                               </p>
                            </td>
                            <td>
-                                 <a class="btn btn-primary btn-sm" href="/members/{{ $team_member->id }}/profile" role="button"><i class="fas fa-user"></i>&nbsp;&nbsp;Profile</a>
+                                 @if($team_member->profile_is_open())<a class="btn btn-primary btn-sm" href="/members/{{ $team_member->id }}/profile" role="button"><i class="fas fa-user"></i>&nbsp;&nbsp;Profile</a>@endif
                            </td>
                         </tr>
                      @endforeach

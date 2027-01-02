@@ -16,7 +16,7 @@
                   <tr><th>Submitted On:</th><td>{{ $submission->created_at }}</td></tr>
                   <tr><th>Submitted By:</th><td>
                      @if ($submission->submitted_by > 0)
-                        <a href="/members/{{ $submission->submitter()->first()->id }}/profile">{{ $submission->submitter()->first()->get_name() }}</a>
+                        <a @if($submission->submitter()->first()->profile_is_open()) href="/members/{{ $submission->submitter()->first()->id }}/profile" @endif>{{ $submission->submitter()->first()->get_name() }}</a>
                      @else
                         Unknown
                      @endif
