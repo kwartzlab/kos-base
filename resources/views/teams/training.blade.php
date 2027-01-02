@@ -171,7 +171,8 @@
 
          jQuery.ajax({
             url: "{{ url('/teams/training_cancel/') }}" + '/' + request_id,
-            method: 'get',
+            method: 'post',
+            data: { _token: '{{ csrf_token() }}' },
             success: function(result){
                if (result.status == 'success') {
                   $(button_id).replaceWith('<span class="btn btn-success btn-sm"><i class="far fa-check-circle"></i> Cancelled</span>');

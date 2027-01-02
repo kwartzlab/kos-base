@@ -171,7 +171,7 @@ final class AccountChangesTest extends TestCase
         $this->actingAs($this->member([['users', 'manage'], ['keys', 'manage']]));
 
         $this->get("/users/{$superuser->id}/edit")->assertOk()->assertDontSee("destroy_key/{$key->id}")->assertSee(self::DENIED);
-        $this->get("/users/{$superuser->id}/destroy_key/{$key->id}")->assertForbidden();
+        $this->post("/users/{$superuser->id}/destroy_key/{$key->id}")->assertForbidden();
         $this->get("/users/{$member->id}/edit")->assertOk()->assertSee("destroy_key/{$other->id}")->assertDontSee(self::DENIED);
 
         $this->assertNotNull($key->fresh());
@@ -191,13 +191,13 @@ final class AccountChangesTest extends TestCase
         $disabled = fn () => $superuser->flags()->where('flag', 'keys_disabled')->exists();
         $manager = $this->member([['users', 'manage']]);
 
-        $this->actingAs($manager)->get($switch)->assertOk();
+        $this->actingAs($manager)->post($switch)->assertOk();
         $this->assertTrue($disabled());
 
-        $this->actingAs($manager)->get($switch)->assertForbidden();
+        $this->actingAs($manager)->post($switch)->assertForbidden();
         $this->assertTrue($disabled());
 
-        $this->actingAs($this->superuser())->get($switch)->assertOk();
+        $this->actingAs($this->superuser())->post($switch)->assertOk();
         $this->assertFalse($disabled());
     }
 

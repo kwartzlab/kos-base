@@ -64,7 +64,7 @@ final class UnfinishedPagesTest extends TestCase
         $tool = $this->tool();
         $request = TeamRequest::query()->create(['user_id' => $member->id, 'team_id' => $tool->team_id, 'gatekeeper_id' => $tool->id, 'request_type' => 'training', 'status' => 'new']);
 
-        $this->actingAs($member)->get("/teams/training_cancel/{$request->id}")->assertJson(['status' => 'error']);
+        $this->actingAs($member)->post("/teams/training_cancel/{$request->id}")->assertJson(['status' => 'error']);
 
         $this->assertSame('new', $request->fresh()->status);
     }

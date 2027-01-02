@@ -79,6 +79,7 @@ This is not every rule kOS has. If you find a way to break one, report it as [SE
 | R11 | The `/devinfo` page is for superusers only. | [DevInfoControllerTest](../tests/Feature/Http/Controllers/DevInfoControllerTest.php) |
 | R37 | Only a superuser can open or change the Superuser role. Nobody else gives themselves a role or changes a role they hold. | [RolesAndPrivacyTest](../tests/Feature/Security/RolesAndPrivacyTest.php) |
 | R47 | Nobody changes the email address or password of someone who has a permission that they don't have, or adds, moves, deletes or turns on that person's fobs. Anyone who manages users can still disable those fobs. | [AccountChangesTest](../tests/Feature/Security/AccountChangesTest.php) |
+| R48 | In the webapp, anything that changes data is posted from a form or a script on the page. Opening an address only shows a page. Signing out at the kiosk is the one exception. | [PlainLinksTest](../tests/Feature/Security/PlainLinksTest.php) |
 
 **Teams and training**
 

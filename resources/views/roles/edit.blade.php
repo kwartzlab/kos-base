@@ -96,7 +96,10 @@
                <td>{{ $assigned_user['name'] }}</td>
                <td>{{ $assigned_user['created_at'] }}</td>
                <td>
-               <a class="btn btn-danger btn-sm" href="/roles/{{ $role->id }}/remove_user/{{ $assigned_user['id'] }}" role="button">Remove</a>
+               <form method="post" action="/roles/{{ $role->id }}/remove_user/{{ $assigned_user['id'] }}">
+                  {{ csrf_field() }}
+                  <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+               </form>
                </td>
             </tr>
          @endforeach
